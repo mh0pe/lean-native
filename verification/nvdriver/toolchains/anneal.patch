@@ -1,0 +1,423 @@
+diff --git a/tests/rustc-capture/tests/ops/ctfe_and_consts.rs b/tests/rustc-capture/tests/ops/ctfe_and_consts.rs
+index 8f82774..48d6bb7 100644
+--- a/tests/rustc-capture/tests/ops/ctfe_and_consts.rs
++++ b/tests/rustc-capture/tests/ops/ctfe_and_consts.rs
+@@ -1702,3 +1702,56 @@ pub fn selected(x: u32) -> u32 {
+         fix.assert_no_capture_artifacts();
+     }
+ }
++
++#[test]
++fn select_with_checked_lookup_table_and_primitive_codegen() {
++    let source = br#"
++        struct Entry { id: u32, flags: u32 }
++        static TABLE: [Entry; 2] = [Entry { id: 9, flags: 1 }, Entry { id: 7, flags: 2 }];
++        const N: usize = TABLE.len();
++        const fn lookup() -> u32 {
++            let mut i = 0;
++            while i < N {
++                if TABLE[i].id == 7 { return TABLE[i].flags; }
++                i += 1;
++            }
++            0
++        }
++        const ANSWER: u32 = lookup();
++        pub fn label() -> &'static str { core::any::type_name::<u32>() }
++        pub fn selected() -> u32 { ANSWER }
++    "#;
++    let f = Capture::new(source);
++    let out = f.command().args(["--select=selected"]).output().unwrap();
++    assert!(out.status.success(), "{} {}", stdout(&out), stderr(&out));
++    let lean = std::fs::read_to_string(f.output.join("Captured.lean")).unwrap();
++    assert!(lean.contains("ConstLit.scalar (BitVec.ofNat 128 2)"), "{lean}");
++}
++
++#[test]
++fn reject_unchecked_lookup_tables_and_mixed_type_names() {
++    for (source, diagnostic) in [
++        (
++            "static X: u8 = 1; static T: [&u8; 1] = [&X]; const N: usize = T.len(); pub fn selected() -> usize { N }",
++            "static",
++        ),
++        (
++            "static T: [u32; 1] = [core::panic::Location::caller().line()]; const N: u32 = T[0]; pub fn selected() -> u32 { N }",
++            "Location",
++        ),
++        (
++            "#[unsafe(link_section = \".table\")] static T: [u32; 1] = [1]; const N: u32 = T[0]; pub fn selected() -> u32 { N }",
++            "static",
++        ),
++        (
++            "struct Local; pub fn good() -> &'static str { core::any::type_name::<u32>() } pub fn bad() -> &'static str { core::any::type_name::<Local>() } pub fn selected() -> u32 { 1 }",
++            "type_name",
++        ),
++    ] {
++        let f = Capture::new(source.as_bytes());
++        let out = f.command().args(["--select=selected"]).output().unwrap();
++        let msg = format!("{} {}", stdout(&out), stderr(&out));
++        assert!(!out.status.success() && msg.contains(diagnostic), "{source}: {msg}");
++        assert!(!f.output.join("capture.json").exists());
++    }
++}
+diff --git a/trusted/rustc-capture/src/ctfe.rs b/trusted/rustc-capture/src/ctfe.rs
+index 3c972fe..31328c3 100644
+--- a/trusted/rustc-capture/src/ctfe.rs
++++ b/trusted/rustc-capture/src/ctfe.rs
+@@ -53,12 +53,12 @@
+ //! audited, while keeping reified `#[track_caller]` function pointers,
+ //! non-call `FnDef` values, and external non-`core` `#[track_caller]` items
+ //! refused), `TypeId`,
+-//! `type_name`, `vtable_*`, `field_offset`, `const_allocate*`,
+-//! `const_eval_select`, `static` reads in any non-`DefKind::Static` body
+-//! (exempting `StaticRef` strictly on `DefKind::Static` initializer bodies and
+-//! their own promoted fragments—never on callable `const fn`, trait-impl,
+-//! `const Drop`, closure, or shim bodies, even when first evaluated under a
+-//! `static` initializer), and any `ptr_guaranteed_cmp` body dynamically loaded
++//! `type_name` (except byte-checked primitive codegen roots, see
++//! `check_name_result`), `vtable_*`, `field_offset`, `const_allocate*`,
++//! `const_eval_select`, static reads outside initializer bodies and their
++//! own promoteds (except for independently checked local array tables
++//! on normal crates, see `audit_local_tables`), and any
++//! `ptr_guaranteed_cmp` body dynamically loaded
+ //! during analysis, selected-body extraction, or uncached post-analysis CTFE
+ //! (including constants pre-folded before MIR extraction such as match
+ //! patterns, array lengths, and const-generic valtrees); every constant
+@@ -206,15 +206,10 @@ fn is_stdlib_core_session() -> bool {
+ #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+ enum ViolationKind {
+     Ambient,
+-    /// `GlobalAlloc::Static` or CTFE reading a `static`: refused for all
+-    /// constants and all callable bodies (`const fn`, trait-impl, `const Drop`,
+-    /// closure, and `mir_shims` bodies) on both normal crates and
+-    /// `--stdlib-crate=core`; permitted strictly on `DefKind::Static`
+-    /// initializer bodies and their own promoted fragments (static-to-static
+-    /// pointers). The one exemption elsewhere is an operand of an extracted
+-    /// runtime body that points directly at an immutable `static` item which
+-    /// `is_rodata_static_ref` admits.
+-    StaticRef,
++    /// Keep the exact static identity until the initializer audit completes.
++    /// The existing static-to-static and runtime-operand rules are separate.
++    StaticRef(BodyKey),
++    TypeName,
+     /// `ptr_guaranteed_cmp` inside trusted `core`: refused on normal crates,
+     /// on selected bodies under `--stdlib-crate=core`, and on every body
+     /// dynamically loaded during analysis, selected-body extraction, or
+@@ -237,8 +232,8 @@ impl CtfeViolation {
+         Self { kind: ViolationKind::Ambient, message: message.into() }
+     }
+ 
+-    fn static_ref(message: impl Into<String>) -> Self {
+-        Self { kind: ViolationKind::StaticRef, message: message.into() }
++    fn static_ref(did: DefId, message: impl Into<String>) -> Self {
++        Self { kind: ViolationKind::StaticRef(BodyKey::new(did, None)), message: message.into() }
+     }
+ 
+     fn core_guaranteed_cmp(message: impl Into<String>) -> Self {
+@@ -264,6 +259,8 @@ struct CtfeAuditState {
+     session_declared_env: BTreeMap<String, String>,
+     eval_roots: BTreeSet<BodyKey>,
+     static_roots: BTreeSet<BodyKey>,
++    audited_tables: BTreeSet<BodyKey>,
++    checked_names: BTreeMap<BodyKey, bool>,
+     local_const_roots: BTreeSet<BodyKey>,
+     selected_const_roots: BTreeSet<BodyKey>,
+     dynamic_ctfe_bodies: BTreeSet<BodyKey>,
+@@ -704,6 +701,8 @@ fn check_def_identity_inner(
+             );
+             if intr.name == sym::ptr_guaranteed_cmp && is_trusted_core_crate(tcx, owner_def) {
+                 violations.push(CtfeViolation::core_guaranteed_cmp(msg));
++            } else if intr.name == sym::type_name {
++                violations.push(CtfeViolation { kind: ViolationKind::TypeName, message: msg });
+             } else {
+                 violations.push(CtfeViolation::ambient(msg));
+             }
+@@ -794,11 +793,14 @@ fn scan_alloc_ids<'tcx>(
+             }
+             GlobalAlloc::Static(did) => {
+                 if !allow_static_refs {
+-                    summary.violations.push(CtfeViolation::static_ref(format!(
+-                        "CTFE and constant references to static `{}` in `{owner_path}` are \
++                    summary.violations.push(CtfeViolation::static_ref(
++                        did,
++                        format!(
++                            "CTFE and constant references to static `{}` in `{owner_path}` are \
+                          unsupported",
+-                        tcx.def_path_str(did),
+-                    )));
++                            tcx.def_path_str(did),
++                        ),
++                    ));
+                 }
+             }
+             GlobalAlloc::TypeId { .. } => {
+@@ -1096,6 +1098,84 @@ fn record_hook_summary(summary: CtfeBodySummary, to_eval_roots: bool) {
+     }
+ }
+ 
++/// Read the two pinned rustc &str representations without inspecting
++/// uninitialized memory. See rustc_middle/src/mir/consts.rs#L131-L190 at
++/// f8a08b688cbe60acc386ed1fbd1b7cbaaf5576b1. Check bounds, provenance,
++/// initialization and immutability on the final byte range.
++fn name_bytes_match(tcx: TyCtxt<'_>, value: ConstValue, expected: &[u8]) -> Option<bool> {
++    use rustc_abi::Size;
++    use rustc_middle::mir::interpret::AllocRange;
++
++    let (id, offset, len) = match value {
++        ConstValue::Slice { alloc_id, meta } => (alloc_id, Size::ZERO, meta),
++        ConstValue::Indirect { alloc_id, offset } if offset == Size::ZERO => {
++            let GlobalAlloc::Memory(mem) = tcx.global_alloc(alloc_id) else { return None };
++            let width = tcx.data_layout.pointer_size();
++            let word = |start| AllocRange { start, size: width };
++            let data = mem.inner().read_scalar(&tcx, word(offset), true).ok()?;
++            let ptr = data.to_pointer(&tcx).discard_err()?;
++            let (prov, pos) = ptr.into_pointer_or_addr().ok()?.prov_and_relative_offset();
++            let len = mem.inner().read_scalar(&tcx, word(width), false).ok()?;
++            (prov.alloc_id(), pos, len.to_target_usize(&tcx).discard_err()?)
++        }
++        _ => return None,
++    };
++    if usize::try_from(len).ok()? != expected.len() {
++        return None;
++    }
++    let GlobalAlloc::Memory(data) = tcx.global_alloc(id) else { return None };
++    let (bytes, _) =
++        crate::mir_shared::read_rodata_bytes_from_alloc(&tcx, data.inner(), offset, expected.len())
++            .ok()?;
++    Some(
++        bytes
++            .iter()
++            .zip(expected)
++            .all(|(b, x)| matches!(b, ir::RodataByte::Init { byte } if byte == x)),
++    )
++}
++
++/// A post-analysis monomorphization can request the sysroot inline
++/// constant behind core::any::type_name. Verify every instance, including
++/// the allocation query, against fixed primitive spellings. The DefId is
++/// shared across instances, so a single failure permanently disqualifies
++/// the root. Selected, local, static and transitive edges are still strict.
++///
++/// See rustc_middle/src/mir/consts.rs (ConstValue slice representation) at
++/// https://github.com/rust-lang/rust/blob/f8a08b688cbe60acc386ed1fbd1b7cbaaf5576b1/compiler/rustc_middle/src/mir/consts.rs#L131-L190
++fn check_name_result<'tcx>(tcx: TyCtxt<'tcx>, gid: GlobalId<'tcx>, value: Option<ConstValue>) {
++    let did = gid.instance.def_id();
++    if did.is_local()
++        || !matches!(tcx.def_kind(did), DefKind::InlineConst)
++        || crate::mir_shared::canonical_def_path(tcx, did) != "core::any::type_name::{constant#0}"
++    {
++        return;
++    }
++    let key = BodyKey::new(did, gid.promoted.map(|p| p.as_u32()));
++    let expected: Option<&[u8]> = match gid.instance.args.types().next().map(|t| t.kind()) {
++        Some(ty::Uint(ty::UintTy::U8)) => Some(b"u8"),
++        Some(ty::Uint(ty::UintTy::U16)) => Some(b"u16"),
++        Some(ty::Uint(ty::UintTy::U32)) => Some(b"u32"),
++        Some(ty::Uint(ty::UintTy::U64)) => Some(b"u64"),
++        Some(ty::Uint(ty::UintTy::U128)) => Some(b"u128"),
++        Some(ty::Uint(ty::UintTy::Usize)) => Some(b"usize"),
++        _ => None,
++    };
++    let matches = if gid.promoted.is_none()
++        && is_trusted_core_crate(tcx, did)
++        && let Some(expected) = expected
++        && let Some(cv @ (ConstValue::Indirect { .. } | ConstValue::Slice { .. })) = value
++    {
++        name_bytes_match(tcx, cv, expected) == Some(true)
++    } else {
++        false
++    };
++    with_state(|s| {
++        let ok = matches && s.after_analysis_completed;
++        *s.checked_names.entry(key).or_insert(true) &= ok;
++    });
++}
++
+ fn hook_eval_alloc<'tcx>(
+     tcx: TyCtxt<'tcx>,
+     key: ty::PseudoCanonicalInput<'tcx, GlobalId<'tcx>>,
+@@ -1115,9 +1195,10 @@ fn hook_eval_alloc<'tcx>(
+         if is_static {
+             s.static_roots.insert(bk);
+             if read_from_const {
+-                s.hook_violations.insert(CtfeViolation::ambient(format!(
+-                    "CTFE read of static `{owner_path}` is unsupported",
+-                )));
++                s.hook_violations.insert(CtfeViolation::static_ref(
++                    def_id,
++                    format!("CTFE read of static `{owner_path}` is unsupported"),
++                ));
+             }
+         } else {
+             s.eval_roots.insert(bk);
+@@ -1127,6 +1208,13 @@ fn hook_eval_alloc<'tcx>(
+     scan_generic_args(tcx, def_id, &owner_path, key.value.instance.args, &mut arg_summary);
+     record_hook_summary(arg_summary, !is_static);
+     let res = (orig_providers().eval_alloc)(tcx, key);
++    check_name_result(
++        tcx,
++        key.value,
++        res.as_ref()
++            .ok()
++            .map(|a| ConstValue::Indirect { alloc_id: a.alloc_id, offset: rustc_abi::Size::ZERO }),
++    );
+     if let Ok(const_alloc) = &res {
+         let mut summary = CtfeBodySummary::default();
+         scan_alloc_ids(
+@@ -1158,9 +1246,10 @@ fn hook_eval_const_val<'tcx>(
+         if is_static {
+             s.static_roots.insert(bk);
+             if read_from_const {
+-                s.hook_violations.insert(CtfeViolation::ambient(format!(
+-                    "CTFE read of static `{owner_path}` is unsupported",
+-                )));
++                s.hook_violations.insert(CtfeViolation::static_ref(
++                    def_id,
++                    format!("CTFE read of static `{owner_path}` is unsupported"),
++                ));
+             }
+         } else {
+             s.eval_roots.insert(bk);
+@@ -1170,6 +1259,7 @@ fn hook_eval_const_val<'tcx>(
+     scan_generic_args(tcx, def_id, &owner_path, key.value.instance.args, &mut arg_summary);
+     record_hook_summary(arg_summary, !is_static);
+     let res = (orig_providers().eval_const_val)(tcx, key);
++    check_name_result(tcx, key.value, res.as_ref().ok().copied());
+     if let Ok(cv) = &res {
+         let mut summary = CtfeBodySummary::default();
+         scan_const_val(tcx, def_id, &owner_path, *cv, is_static, &mut summary);
+@@ -1190,10 +1280,10 @@ fn hook_eval_static_local<'tcx>(
+         s.static_roots.insert(bk);
+         s.dynamic_ctfe_bodies.insert(bk);
+         if read_from_const {
+-            s.hook_violations.insert(CtfeViolation::ambient(format!(
+-                "CTFE read of local static `{}` is unsupported",
+-                tcx.def_path_str(did),
+-            )));
++            s.hook_violations.insert(CtfeViolation::static_ref(
++                did,
++                format!("CTFE read of local static `{}` is unsupported", tcx.def_path_str(did),),
++            ));
+         }
+     });
+     let res = (orig_providers().eval_static_local)(tcx, def_id);
+@@ -1651,6 +1741,10 @@ pub(crate) fn audit_after_analysis(tcx: TyCtxt<'_>, stdlib_crate: Option<ir::Std
+         });
+     }
+ 
++    if stdlib_crate.is_none() {
++        audit_local_tables(tcx);
++    }
++
+     let mut worklist: VecDeque<BodyKey> = with_state(|s| {
+         s.eval_roots
+             .iter()
+@@ -1719,14 +1813,51 @@ pub(crate) fn audit_after_analysis(tcx: TyCtxt<'_>, stdlib_crate: Option<ir::Std
+     with_state(|s| s.after_analysis_completed = true);
+ }
+ 
++/// Resolve candidates outside the hook lock. Reading an initializer can
++/// itself invoke hooks. Do this before walking the roots, so the complete
++/// initializer graph still participates in the ordinary CTFE audit. A new
++/// or unknown identity seen later is rejected by default. Only the static
++/// edge qualifies, never any other finding on its transitive callees.
++fn audit_local_tables(tcx: TyCtxt<'_>) {
++    let candidates: BTreeSet<_> = with_state(|s| {
++        s.hook_violations
++            .iter()
++            .chain(s.body_summaries.values().flat_map(|body| &body.violations))
++            .filter_map(|v| match v.kind {
++                ViolationKind::StaticRef(key) if s.static_roots.contains(&key) => Some(key),
++                _ => None,
++            })
++            .collect()
++    });
++    for key in candidates {
++        let did = key.def_id();
++        if did.is_local()
++            && matches!(
++                tcx.type_of(did).instantiate_identity().skip_norm_wip().kind(),
++                ty::Array(..)
++            )
++            && let Ok((bytes, _)) = crate::mir_shared::read_rodata_static(tcx, did)
++            && !bytes.is_empty()
++            && bytes.iter().all(|b| matches!(b, ir::RodataByte::Init { .. }))
++        {
++            with_state(|s| {
++                if s.body_summaries.get(&key).is_some_and(|body| body.is_static_initializer) {
++                    s.audited_tables.insert(key);
++                }
++            });
++        }
++    }
++}
++
+ fn violation_matches(
++    state: &CtfeAuditState,
+     kind: ViolationKind,
+     allow_static_ref: bool,
+     allow_core_guaranteed_cmp: bool,
+ ) -> bool {
+     match kind {
+-        ViolationKind::Ambient => true,
+-        ViolationKind::StaticRef => !allow_static_ref,
++        ViolationKind::Ambient | ViolationKind::TypeName => true,
++        ViolationKind::StaticRef(key) => !allow_static_ref && !state.audited_tables.contains(&key),
+         ViolationKind::CoreGuaranteedCmp => !allow_core_guaranteed_cmp,
+     }
+ }
+@@ -1748,7 +1879,7 @@ fn collect_bfs_violations(
+             let allow_static_ref =
+                 allow_static_ref_on_static_bodies && summary.is_static_initializer;
+             for v in &summary.violations {
+-                if violation_matches(v.kind, allow_static_ref, allow_core_guaranteed_cmp) {
++                if violation_matches(state, v.kind, allow_static_ref, allow_core_guaranteed_cmp) {
+                     out.insert(v.message.clone());
+                 }
+             }
+@@ -1778,7 +1909,7 @@ pub(crate) fn check_current_violations(
+         }
+         let mut found: BTreeSet<String> = s.selected_violations.clone();
+         for v in &s.hook_violations {
+-            if violation_matches(v.kind, false, false) {
++            if violation_matches(s, v.kind, false, false) {
+                 found.insert(v.message.clone());
+             }
+         }
+@@ -1786,7 +1917,7 @@ pub(crate) fn check_current_violations(
+             for key in &s.dynamic_ctfe_bodies {
+                 if let Some(summary) = s.body_summaries.get(key) {
+                     for v in &summary.violations {
+-                        if violation_matches(v.kind, summary.is_static_initializer, false) {
++                        if violation_matches(s, v.kind, summary.is_static_initializer, false) {
+                             found.insert(v.message.clone());
+                         }
+                     }
+@@ -1802,9 +1933,27 @@ pub(crate) fn check_current_violations(
+                 &mut found,
+             );
+         } else {
++            // Only discharge a direct dynamic root with an independently
++            // checked result. Preserve its callees and all other violations.
++            let mut roots = Vec::new();
++            for key in &s.eval_roots {
++                if stdlib_crate.is_none()
++                    && s.checked_names.get(key) == Some(&true)
++                    && let Some(body) = s.body_summaries.get(key)
++                {
++                    for v in &body.violations {
++                        if v.kind != ViolationKind::TypeName {
++                            found.insert(v.message.clone());
++                        }
++                    }
++                    roots.extend(body.callees.iter().copied());
++                } else {
++                    roots.push(*key);
++                }
++            }
+             collect_bfs_violations(
+                 s,
+-                s.eval_roots
++                roots
+                     .iter()
+                     .chain(s.local_const_roots.iter())
+                     .chain(s.selected_const_roots.iter())

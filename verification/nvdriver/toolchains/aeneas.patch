@@ -1,0 +1,267 @@
+diff --git a/src/PrePasses.ml b/src/PrePasses.ml
+index 4bbc0b3..f98c718 100644
+--- a/src/PrePasses.ml
++++ b/src/PrePasses.ml
+@@ -1284,12 +1284,14 @@ let refresh_statement_ids (_ : crate) (f : fun_decl) : fun_decl =
+     match f.body with
+     | StructuredBody body ->
+         let _, gen_id = StatementId.fresh_stateful_generator () in
++        let _, gen_block = BlockId.fresh_stateful_generator () in
+ 
+         (* Visit the rvalue *)
+         let visitor =
+           object
+             inherit [_] map_statement
+             method! visit_statement_id _ _ = gen_id ()
++            method! visit_block_id _ _ = gen_block ()
+           end
+         in
+ 
+@@ -2404,6 +2406,133 @@ let fix_anon_const_initializers (crate : crate) (f : fun_decl) : fun_decl =
+     }
+   else f
+ 
++(** Under Charon's [--no-code-duplication], a forward join is represented
++    by a loop without a back edge. This occurs on unwind edges as well as
++    ordinary branches. Reconstruct its continuation before [update_loops].
++
++    Each frame maps a source jump to a retained loop (absolute depth) or
++    to the code after a forward join. The latter is expanded at the jump's
++    actual depth, so jumps in a copied suffix still target the same loop.
++    A real, possibly falling-through loop is never treated as a join. *)
++let flatten_forward_joins (_ : crate) (f : fun_decl) : fun_decl =
++  let exception Keep in
++  let exception Found_jump in
++  (* Avoid exponential expansion of shared continuations. On exhaustion
++     restore the original body, including its ordinary diagnostics. *)
++  let fuel = ref 65536 in
++  let charge () =
++    decr fuel;
++    if !fuel < 0 then raise Keep
++  in
++  let rec terminal (st : statement) =
++    match st.kind with
++    | Break _ | Continue _ | Return | Panic _ | UndefinedBehavior
++    | UnwindTerminate _ | UnwindResume -> true
++    | Switch (_, bs) -> bs <> [] && List.for_all ends bs
++    | _ -> false
++  and ends b =
++    match List.rev b.statements with [] -> false | st :: _ -> terminal st
++  in
++  (* Charon may append a syntactic continue after an unconditional jump. *)
++  let trim =
++    object (self)
++      inherit [_] map_statement
++      method! visit_block () b =
++        let rec go = function
++          | [] -> []
++          | st :: rest ->
++              let st = self#visit_statement () st in
++              if terminal st then [ st ] else st :: go rest
++        in
++        { b with statements = go b.statements }
++    end
++  in
++  let has_jump test b =
++    let visitor =
++      object
++        inherit [_] iter_statement as super
++        method! visit_Loop depth b = super#visit_Loop (depth + 1) b
++        method! visit_Break depth i = if test false (i - depth) then raise Found_jump
++        method! visit_Continue depth i = if test true (i - depth) then raise Found_jump
++      end
++    in
++    try visitor#visit_block 0 b; false with Found_jump -> true
++  in
++  let frame env i =
++    match List.nth_opt env i with Some r -> r | None -> raise Keep
++  in
++  let changed = ref false in
++  let rec emit depth env code ending =
++    match code with
++    | [] -> ending depth
++    | (st : statement) :: rest ->
++        charge ();
++        let next d = emit d env rest ending in
++        let done_here _ = [] in
++        let cleanup b =
++          { b with statements = emit depth env b.statements done_here }
++        in
++        let followed kind = { st with kind } :: next depth in
++        match st.kind with
++        | Loop b ->
++            if ends b && not (has_jump (fun cont i -> cont && i = 0) b) then (
++              changed := true;
++              emit depth (`Join (depth, next) :: env) b.statements done_here)
++            else
++              let statements =
++                emit (depth + 1) (`Loop (depth + 1) :: env) b.statements done_here
++              in
++              followed (Loop { b with statements })
++        | Break i -> (
++            match frame env i with
++            | `Join (d, k) ->
++                let suffix = k depth in
++                (* A copied continuation may not fall through inside a
++                   retained loop that the original jump left. *)
++                if depth <> d then (
++                  match List.rev suffix with
++                  | last :: _ when terminal last -> ()
++                  | _ -> raise Keep);
++                suffix
++            | `Loop d -> [ { st with kind = Break (depth - d) } ])
++        | Continue i -> (
++            match frame env i with
++            | `Join _ -> raise Keep
++            | `Loop d -> [ { st with kind = Continue (depth - d) } ])
++        | Switch (data, branches) ->
++            (* A branch that exits a join must skip this switch's suffix.
++               Otherwise the suffix can safely remain shared. *)
++            let exits cont i =
++              (not cont) && i >= 0 &&
++              match frame env i with `Join _ -> true | `Loop _ -> false
++            in
++            if List.exists (has_jump exits) branches then
++              let branch b =
++                { b with statements = emit depth env b.statements next }
++              in
++              [ { st with kind = Switch (data, List.map branch branches) } ]
++            else followed (Switch (data, List.map cleanup branches))
++        | Drop (p, fn, k, u) -> followed (Drop (p, fn, k, cleanup u))
++        | DropEmptyBox (p, u) -> followed (DropEmptyBox (p, cleanup u))
++        | Call (c, p, u) -> followed (Call (c, p, cleanup u))
++        | Assert (a, k, u) -> followed (Assert (a, k, cleanup u))
++        | Panic (c, u) -> [ { st with kind = Panic (c, cleanup u) } ]
++        | InlineAsm _ -> raise Keep
++        | Return | UndefinedBehavior | UnwindTerminate _ | UnwindResume -> [ st ]
++        | _ -> st :: next depth
++  in
++  match f.body with
++  | StructuredBody body -> (
++      try
++        let b = trim#visit_block () body.body in
++        let statements = emit 0 [] b.statements (fun _ -> []) in
++        if not !changed then f
++        else
++          let body = { body with body = { b with statements } } in
++          { f with body = StructuredBody body }
++      with Keep -> f)
++  | _ -> f
++
+ let apply_passes (crate : crate) : crate =
+   (* Passes that apply to the whole crate *)
+   let crate = update_array_default crate in
+@@ -2416,6 +2545,7 @@ let apply_passes (crate : crate) : crate =
+       ("fix_anon_const_initializers", fix_anon_const_initializers);
+       ("erase_body_regions", erase_body_regions);
+       ("remove_unreachable", remove_unreachable);
++      ("flatten_forward_joins", flatten_forward_joins);
+       ("update_loop", update_loops);
+       ("remove_useless_joins", remove_useless_joins);
+       ( "remove_shallow_borrows_storage_live_dead",
+diff --git a/src/Translate.ml b/src/Translate.ml
+index 52e846b..24c1515 100644
+--- a/src/Translate.ml
++++ b/src/Translate.ml
+@@ -412,9 +412,16 @@ let translate_crate_to_pure (crate : crate) (marked_ids : marked_ids) :
+           TraitDeclId.Map.find trait_decl.def_id
+             trans_ctx.trait_methods_to_extract
+         in
+-        List.map
++        List.filter_map
+           (fun (method_id, bound_method) ->
+-            translate_method_sig trait_decl method_id bound_method)
++            try Some (translate_method_sig trait_decl method_id bound_method)
++            with CFailure _ ->
++              (* The original error remains registered, as for free functions.
++                 Continue collecting independent signatures. *)
++              [%save_error] trait_decl.item_meta.span
++                ("Could not translate a method signature of "
++                ^ name_to_string trans_ctx trait_decl.item_meta.name);
++              None)
+           (TraitMethodId.Map.to_list methods)
+       in
+       let entries =
+diff --git a/src/interp/InterpMatchCtxs.ml b/src/interp/InterpMatchCtxs.ml
+index 8f208ef..3c124f2 100644
+--- a/src/interp/InterpMatchCtxs.ml
++++ b/src/interp/InterpMatchCtxs.ml
+@@ -415,9 +415,13 @@ module MakeMatcher (M : PrimMatcher) : Matcher = struct
+             M.match_shared_loans match_rec ctx0 ctx1 ty id0 id1 sv
+         | VMutLoan id0, VMutLoan id1 ->
+             M.match_mut_loans match_rec ctx0 ctx1 ty id0 id1
+-        | VSharedLoan _, VMutLoan _ | VMutLoan _, VSharedLoan _ ->
+-            (* TODO: *)
+-            [%craise_recover] M.recover M.span "Unimplemented"
++        (* A loop may read a slot on one path and mutate it on another.
++           These loans cannot be identified. Request the ordinary checked
++           end-loan operation on the shared side, then retry the join. *)
++        | VSharedLoan (id, _), VMutLoan _ ->
++            raise (ValueMatchFailure (LoanInLeft id))
++        | VMutLoan _, VSharedLoan (id, _) ->
++            raise (ValueMatchFailure (LoanInRight id))
+       end
+     | VSymbolic sv0, VSymbolic sv1 ->
+         [%cassert_recover] M.recover M.span
+diff --git a/src/interp/InterpReduceCollapse.ml b/src/interp/InterpReduceCollapse.ml
+index ae81fd2..86af437 100644
+--- a/src/interp/InterpReduceCollapse.ml
++++ b/src/interp/InterpReduceCollapse.ml
+@@ -1099,7 +1099,7 @@ let eval_ctx_has_markers (ctx : eval_ctx) : bool =
+ 
+     At the end of the second step, all markers should have been removed from the
+     resulting environment. *)
+-let collapse_ctx_aux config (span : Meta.span)
++let collapse_ctx_aux config (span : Meta.span) ~recoverable
+     (sequence : (abs_id * abs_id * abs_id) list ref option)
+     (shared_borrows_seq :
+       (abs_id * int * proj_marker * borrow_or_proj * ty) list ref option)
+@@ -1147,8 +1147,10 @@ let collapse_ctx_aux config (span : Meta.span)
+     "ctx after reduce, collapse and eliminate_ended_markers:\n"
+     ^ eval_ctx_to_string ctx];
+ 
+-  (* Sanity check: there are no markers remaining *)
+-  [%sanity_check] span (not (eval_ctx_has_markers ctx));
++  (* Never use a context with leftover markers. An optional branch join
++     can be abandoned: the interpreter then evaluates each path separately.
++     Mandatory fixed-point joins must still fail. *)
++  [%sanity_check_recover] recoverable span (not (eval_ctx_has_markers ctx));
+ 
+   (* One last cleanup *)
+   let ctx, _ =
+@@ -1379,7 +1381,8 @@ let collapse_ctx config (span : Meta.span)
+       ~with_abs_conts ctx
+   in
+   try
+-    collapse_ctx_aux config span ~with_abs_conts sequence shared_borrows_seq
++    collapse_ctx_aux config span ~recoverable ~with_abs_conts sequence
++      shared_borrows_seq
+       fresh_abs_kind merge_funs ctx
+   with ValueMatchFailure _ -> [%internal_error] span
+ 
+diff --git a/src/llbc/FunsAnalysis.ml b/src/llbc/FunsAnalysis.ml
+index 850d964..bc2695c 100644
+--- a/src/llbc/FunsAnalysis.ml
++++ b/src/llbc/FunsAnalysis.ml
+@@ -295,7 +295,7 @@ let analyze_module (m : crate) (funs_map : fun_decl FunDeclId.Map.t) :
+                declaration group:\n" ^ decls ^ "\n\nInitial error:\n"
+             ^ error.msg));
+         analyze_decl_groups decls'
+-    | MixedGroup ids :: _ ->
++    | MixedGroup ids :: rest ->
+         [%save_error_opt_span] None
+           ("Mixed declaration groups (which contain both type and function \
+             declarations or functions and traits, for instance) are not \
+@@ -303,7 +303,11 @@ let analyze_module (m : crate) (funs_map : fun_decl FunDeclId.Map.t) :
+           ^ String.concat ", "
+               (List.map Charon.Print.item_id_to_string
+                  (Charon.GAstUtils.g_declaration_group_to_list ids))
+-          ^ "]")
++          ^ "]");
++        (* Keep the error for this group. Stopping here also loses effect
++           information for every independent declaration that follows it.
++           References to missing declarations still fail in [visit_fid]. *)
++        analyze_decl_groups rest
+   in
+ 
+   analyze_decl_groups (Option.get m.declarations);
