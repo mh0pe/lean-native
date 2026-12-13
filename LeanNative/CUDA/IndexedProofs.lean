@@ -114,9 +114,7 @@ def contributors : List Nat → Nat → List Nat
   | [], lane => [lane]
   | d :: ds, lane => contributors ds lane ++ contributors ds (lane ^^^ d)
 
-def distances : List Nat := [1,2,4,8,16]
-
-theorem lane_zero_all : contributors distances.reverse 0 = List.range 32 := by decide +kernel
+theorem lane_zero_all : contributors warpDistances.reverse 0 = List.range 32 := by decide +kernel
 
 def butterfly (f : Nat → BitVec 32) : List Nat → Nat → BitVec 32
   | [], lane => f lane
@@ -140,11 +138,43 @@ theorem butterfly_total (f : Nat → BitVec 32) (ds : List Nat) (lane : Nat) :
   | cons d ds ih => simp only [butterfly, contributors, total_append, ih]
 
 theorem warp_sum (f : Nat → BitVec 32) :
-    butterfly f distances.reverse 0 = total f (List.range 32) := by
+    butterfly f warpDistances.reverse 0 = total f (List.range 32) := by
   rw [butterfly_total, lane_zero_all]
 
 theorem atomic_order (x a b : BitVec 32) : (x+a)+b = (x+b)+a := by
   rw [BitVec.add_assoc, BitVec.add_comm a b, BitVec.add_assoc]
+
+
+theorem bounded_index (blocks threads block tid : Nat)
+    (sel : fitsIndex32 blocks threads) (hb : block < blocks) (ht : tid < threads) :
+    block * threads + tid < 2^32 := by
+  simp [fitsIndex32] at sel
+  have h := Nat.mul_le_mul_right threads hb
+  rw [Nat.succ_mul] at h
+  omega
+
+theorem no_index_wrap (blocks threads block tid : Nat)
+    (sel : fitsIndex32 blocks threads) (hb : block < blocks) (ht : tid < threads) :
+    (BitVec.ofNat 32 block * BitVec.ofNat 32 threads + BitVec.ofNat 32 tid).toNat =
+    block * threads + tid := by
+  rw [← BitVec.ofNat_mul, ← BitVec.ofNat_add, BitVec.toNat_ofNat]
+  exact Nat.mod_eq_of_lt (bounded_index blocks threads block tid sel hb ht)
+
+theorem padded_launch_falls_back :
+    planIndexed .sm89 "x" nvHelloBody 4194305 1024 =
+    indexedModule .sm89 "x" nvHelloBody := by rfl
+
+theorem exact_limit_allowed : fitsIndex32 4194304 1024 = true := by decide
+
+theorem bounded_hello_witness :
+    (do
+      let m ← planIndexed .sm89 "x" nvHelloBody 2 2
+      let k ← m.kernels.head?
+      let .ok out := evalPTXKernel 100 k ⟨2,1,1⟩ ⟨2,1,1⟩
+        ⟨Array.replicate 16 0xaa⟩ ⟨[("out_ptr", 0#64), ("seed", 1#64), ("n", 3#64)]⟩
+        | none
+      return [0,4,8,12].map fun x => out.loadBits x 4) = helloWitness := by
+  decide +kernel
 
 end IndexedProofs
 end LeanNative.CUDA

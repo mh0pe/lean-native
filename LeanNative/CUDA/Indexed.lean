@@ -76,9 +76,11 @@ def nvHelloBody : Code :=
 def indexedModule (target : ComputeTarget) (name : String) (body : Code) : Option PTXModule :=
   (lowerIndexedKernel name body).map fun k => { target := target.tag, kernels := [k] }
 
+def warpDistances : List Nat := [1,2,4,8,16]
+
 /-- Butterfly with a full mask. Inactive data lanes supply zero and still participate. -/
 def warpSteps : List PTXStmt :=
-  [1,2,4,8,16].flatMap fun distance => [
+  warpDistances.flatMap fun distance => [
     alwaysI (.shflSyncBfly "%r2" (.reg "%r1") (imm distance) (imm 31) (imm 0xffffffff)),
     alwaysI (.add .none .u32 "%r1" (.reg "%r1") (.reg "%r2")) ]
 
@@ -123,8 +125,54 @@ def lowerSum (target : ComputeTarget) (threads : Nat) : Option PTXModule := do
       alwaysI .ret ] }
   return { target := target.tag, kernels := [k] }
 
+/-- An explicit 1D launch contract for the low-word index variant. Even the
+last padded lane must fit, so n alone is insufficient to select this path. -/
+def fitsIndex32 (blocks threads : Nat) : Bool :=
+  0 < blocks && blocks ≤ 2147483647 && 0 < threads && threads ≤ 1024 &&
+    blocks * threads ≤ 2^32
+
+/-- The exit dominates the straight-line pure lane body. -/
+def insideRange : List PTXStmt → Option (List PTXStmt)
+  | [] => some []
+  | .instr (some g) i :: tail => do
+    guard (g == mapLaneGuard)
+    return alwaysI i :: (← insideRange tail)
+  | _ => none
+
+/-- Specialize the index when the caller supplies the complete padded launch.
+Keep the wide path available for dynamic launches. Do not reuse the narrow
+kernel outside the checked launch. The address multiply-add is always wide. -/
+def planIndexed (target : ComputeTarget) (name : String) (body : Code)
+    (blocks threads : Nat) : Option PTXModule := do
+  guard (0 < blocks && blocks ≤ 2147483647 && 0 < threads && threads ≤ 1024)
+  if !fitsIndex32 blocks threads then indexedModule target name body else
+    let (steps, src) ← lowerIndexedBody [0,1] body
+    let code ← insideRange steps
+    let k : PTXKernel := {
+      name
+      params := [⟨.u64, mapOutParam⟩, ⟨.u32, "seed"⟩, ⟨.u32, mapCountParam⟩]
+      regDecls := [⟨.u64,"%rd",3⟩, ⟨.u32,"%idx",4⟩, ⟨.pred,"%p",1⟩,
+        ⟨.u32,"%r",max 2 (body.maxVar + 1)⟩]
+      body := [
+        alwaysI (.mov .u32 "%idx1" (.sreg .ctaidX)),
+        alwaysI (.mov .u32 "%idx2" (.sreg .ntidX)),
+        alwaysI (.mov .u32 "%idx0" (.sreg .tidX)),
+        alwaysI (.ldParam .u32 "%idx3" mapCountParam),
+        alwaysI (.mad .lo .u32 "%r0" (.reg "%idx1") (.reg "%idx2") (.reg "%idx0")),
+        alwaysI (.setp .ge .u32 "%p0" (.reg "%r0") (.reg "%idx3")),
+        activeI .ret,
+        alwaysI (.ldParam .u64 "%rd0" mapOutParam),
+        alwaysI (.ldParam .u32 "%r1" "seed"),
+        alwaysI (.cvtaToGlobal .u64 "%rd1" (.reg "%rd0")),
+        alwaysI (.mad .wide .u32 "%rd2" (.reg "%r0") (imm 4) (.reg "%rd1"))
+      ] ++ code ++ [
+        alwaysI (.stGlobal .u32 (.regOffset "%rd2" 0) (.reg (laneReg src))),
+        alwaysI .ret ] }
+    return { target := target.tag, kernels := [k] }
+
 def indexedFixtures : List (String × Option PTXModule) :=
-  [("native_hello", indexedModule .sm70 "native_hello" nvHelloBody)] ++
+  [("native_hello", indexedModule .sm70 "native_hello" nvHelloBody),
+   ("native_hello_bounded", planIndexed .sm70 "native_hello" nvHelloBody 32769 256)] ++
   [32, 96, 256, 1024].map fun t => (s!"sum_u32_{t}", lowerSum .sm70 t)
 
 end LeanNative.CUDA

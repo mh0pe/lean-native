@@ -1,5 +1,5 @@
 """Compare emitted PTX, archived map and the nvdriver CUDA C++ baseline on one device."""
-import argparse, hashlib, json, pathlib, random, statistics, subprocess
+import argparse, hashlib, json, random, statistics, subprocess
 from pathlib import Path
 import numpy as np
 import cupy as cp
@@ -43,7 +43,10 @@ def compile_kernel(key, path, name):
     return kernel
 
 def launch(k, threads, n, args):
-    k((max(1,(n + threads-1)//threads),), (threads,), args)
+    blocks = max(1,(n+threads-1)//threads)
+    if blocks*threads > 2**32:
+        raise ValueError("padded grid exceeds the 32-bit reference domain")
+    k((blocks,), (threads,), args)
 
 def check():
     cases = 0
@@ -59,7 +62,7 @@ def check():
             np.testing.assert_array_equal(y.get(),expected)
             cases += 1
         np.testing.assert_array_equal(a.get(),x)
-        for key in ("nvcc","indexed"):
+        for key in ("nvcc","llvm","indexed","bounded"):
             for seed in (0, 317735713, 3630928240, 0xffffffff):
                 y = cp.asarray(np.full(size, sentinel, dtype=np.uint32))
                 launch(kernels[key],64,n,(y,np.uint32(seed),np.uint32(n)))
@@ -83,11 +86,25 @@ def time_group(n, keys):
     tasks = {}
     for key in keys:
         threads = int(key) if key.isnumeric() else 256
-        args = ((y,np.uint32(317735713),np.uint32(n)) if key in ("indexed","nvcc")
+        args = ((y,np.uint32(317735713),np.uint32(n)) if key in ("indexed","bounded","nvcc","llvm")
                 else (a,z if key.isnumeric() else y,np.uint64(n)))
         tasks[key] = (kernels[key],threads,n,args)
+        if key.isnumeric():
+            z.fill(0)
+        else:
+            y.fill(sentinel)
         for _ in range(5):
             launch(*tasks[key])
+        # Exercise the exact timed argument pack at the actual grid size.
+        if key.isnumeric():
+            expected = (5 * int(a.sum(dtype=cp.uint64))) % (1 << 32)
+            np.testing.assert_array_equal(z.get(), [expected])
+        elif key in ("old", "wide"):
+            np.testing.assert_array_equal(y.get(), (a + a).get())
+        else:
+            expected = np.uint32(317735713) ^ (np.arange(n, dtype=np.uint32) * np.uint32(0x9e3779b9))
+            np.testing.assert_array_equal(y.get(), expected)
+        report["warmup_checks"] += 1
     cp.cuda.get_current_stream().synchronize()
     timers = {k:[] for k in keys}
     events = [cp.cuda.Event() for _ in range(2)]
@@ -107,7 +124,7 @@ before=gpu()
 arch = "sm_" + cp.cuda.Device().compute_capability
 assert arch in ["sm_70","sm_75","sm_80","sm_86","sm_89","sm_90"]
 report=dict(before=before, arch=arch, nvcc=run("nvcc","--version").splitlines()[-1],
-            cupy=cp.__version__, batch=opt.batch, kernels={}, results={})
+            cupy=cp.__version__, batch=opt.batch, warmup_checks=0, kernels={}, results={})
 widths = [32,96,256,1024]
 modules = []
 rng = np.random.default_rng(1213)
@@ -116,6 +133,8 @@ sentinel = 0xaaaaaaaa
 kernels = { "old": compile_kernel("old",here/"reference/map_double.ptx","map_double"),
             "wide": compile_kernel("wide",opt.ptx/"map_double.ptx","map_double"),
             "nvcc": compile_kernel("nvcc",here/"reference/native_hello.cu","native_hello"),
+            "llvm": compile_kernel("llvm",opt.ptx/"llvm.ptx","native_hello"),
+            "bounded": compile_kernel("bounded",opt.ptx/"native_hello_bounded.ptx","native_hello"),
             "indexed": compile_kernel("indexed",opt.ptx/"native_hello.ptx","native_hello") }
 for t in widths:
     kernels[str(t)]=compile_kernel(str(t),opt.ptx/f"sum_u32_{t}.ptx",f"sum_u32_{t}")
@@ -123,7 +142,7 @@ report["cases"]=check()
 report["before_timing"]=gpu()
 for n in (1048576,8388621):
     report["results"][n] = {}
-    for group in (["old","wide"],["nvcc","indexed"],list(map(str,widths))):
+    for group in (["old","wide"],["nvcc","llvm","indexed","bounded"],list(map(str,widths))):
         report["results"][n].update(time_group(n,group))
 report["after"]=gpu()
 opt.report.write_text(json.dumps(report,indent=2)+"\n")
