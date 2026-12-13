@@ -1,3 +1,50 @@
+diff --git a/tests/rustc-capture/tests/ops/core_calls.rs b/tests/rustc-capture/tests/ops/core_calls.rs
+index 930a262..434dd2b 100644
+--- a/tests/rustc-capture/tests/ops/core_calls.rs
++++ b/tests/rustc-capture/tests/ops/core_calls.rs
+@@ -1813,3 +1813,42 @@ pub fn selected(a: Simd<u32, 4>, b: Simd<u32, 4>) -> Simd<u32, 4> {
+     );
+     simd_add.assert_no_capture_artifacts();
+ }
++
++#[test]
++fn checked_unsigned_from_rejects_sign_changes_and_user_impls() {
++    let source = b"pub fn selected(a: u8, b: u16, c: u32) -> (u32, usize, u64) {
++        (u32::from(a), usize::from(b), u64::from(c))
++    }";
++    let f = Capture::new(source);
++    let out = f.command().args(["--select=selected"]).output().unwrap();
++    assert!(out.status.success(), "{} {}", stdout(&out), stderr(&out));
++    let lean = std::fs::read_to_string(f.output.join("Captured.lean")).unwrap();
++    for (src, dst) in [("i8", "i32"), ("i16", "isize"), ("i32", "i64")] {
++        let op = format!(
++            "CoreCallOp.uintFrom Trusted.MirAst.IntWidth.{src} Trusted.MirAst.IntWidth.{dst}"
++        );
++        assert!(lean.contains(&op), "{op}");
++    }
++    for x in [
++        "pub fn selected(a: u16) -> i32 { i32::from(a) }",
++        "pub fn selected(a: i16) -> i32 { i32::from(a) }",
++    ] {
++        let f = Capture::new(x.as_bytes());
++        let out = f.command().args(["--select=selected"]).output().unwrap();
++        assert_eq!(status(&out)["status"], "unsupported");
++        f.assert_no_capture_artifacts();
++    }
++    let local = Capture::new(
++        b"struct Small(u16);
++          impl From<Small> for u32 { fn from(_: Small) -> Self { 42 } }
++          pub fn selected(a: u16) -> u32 { u32::from(Small(a)) }",
++    );
++    let out = local.command().args(["--select=selected"]).output().unwrap();
++    if out.status.success() {
++        let lean = std::fs::read_to_string(local.output.join("Captured.lean")).unwrap();
++        assert!(!lean.contains("CoreCallOp.uintFrom"));
++    } else {
++        assert_eq!(status(&out)["status"], "unsupported");
++        local.assert_no_capture_artifacts();
++    }
++}
 diff --git a/tests/rustc-capture/tests/ops/ctfe_and_consts.rs b/tests/rustc-capture/tests/ops/ctfe_and_consts.rs
 index 8f82774..48d6bb7 100644
 --- a/tests/rustc-capture/tests/ops/ctfe_and_consts.rs
@@ -59,6 +106,119 @@ index 8f82774..48d6bb7 100644
 +        assert!(!f.output.join("capture.json").exists());
 +    }
 +}
+diff --git a/theory/Anneal/MirSymExec/V2/Exec/OpsAndCoreCalls.lean b/theory/Anneal/MirSymExec/V2/Exec/OpsAndCoreCalls.lean
+index b955387..c24c4a7 100644
+--- a/theory/Anneal/MirSymExec/V2/Exec/OpsAndCoreCalls.lean
++++ b/theory/Anneal/MirSymExec/V2/Exec/OpsAndCoreCalls.lean
+@@ -388,7 +388,7 @@ matching `projectValFieldV2`. -/
+   | .numWrappingShr _ _ | .numRotateLeft _ _ | .numRotateRight _ _
+   | .numLeadingZeros _ _ | .numCountOnes _ _
+   | .numTrailingZeros _ _ | .numCountZeros _ _ | .numSwapBytes _ _
+-  | .numReverseBits _ _ | .numToLe _ _ | .numFromLe _ _ | .numToBe _ _
++  | .numReverseBits _ _ | .numToLe _ _ | .uintFrom _ _ | .numFromLe _ _ | .numToBe _ _
+   | .numFromBe _ _ | .numNextPowerOfTwo _ _ | .numOverflowingAdd _ _
+   | .numOverflowingSub _ _ | .numOverflowingMul _ _ | .cmpMin _ _ | .cmpMax _ _
+   | .memReplace _
+diff --git a/theory/Anneal/MirSymExec/V2/Soundness/CoreCalls.lean b/theory/Anneal/MirSymExec/V2/Soundness/CoreCalls.lean
+index f552dbb..40703a2 100644
+--- a/theory/Anneal/MirSymExec/V2/Soundness/CoreCalls.lean
++++ b/theory/Anneal/MirSymExec/V2/Soundness/CoreCalls.lean
+@@ -79,6 +79,7 @@ open Anneal.LoopInvV2 Anneal.SccSharding
+   | .numSwapBytes _ _ => false
+   | .numReverseBits _ _ => false
+   | .numToLe _ _ => false
++  | .uintFrom _ _ => false
+   | .numFromLe _ _ => false
+   | .numToBe _ _ => false
+   | .numFromBe _ _ => false
+@@ -667,7 +668,7 @@ theorem symEvalCoreCallV2_sound {args : List Val} {base : MemoryState}
+   | numWrappingShr _ _ | numRotateLeft _ _ | numRotateRight _ _
+   | numLeadingZeros _ _ | numCountOnes _ _
+   | numTrailingZeros _ _ | numCountZeros _ _ | numSwapBytes _ _
+-  | numReverseBits _ _ | numToLe _ _ | numFromLe _ _ | numToBe _ _
++  | numReverseBits _ _ | numToLe _ _ | uintFrom _ _ | numFromLe _ _ | numToBe _ _
+   | numFromBe _ _ | numNextPowerOfTwo _ _ | numOverflowingAdd _ _
+   | numOverflowingSub _ _ | numOverflowingMul _ _ | cmpMin _ _ | cmpMax _ _
+   | memReplace _
+diff --git a/trusted/lean/Trusted/Concurrency.lean b/trusted/lean/Trusted/Concurrency.lean
+index 025d068..3263c6c 100644
+--- a/trusted/lean/Trusted/Concurrency.lean
++++ b/trusted/lean/Trusted/Concurrency.lean
+@@ -1345,7 +1345,7 @@ noncomputable def nonAtomicCoreOpAccesses (mem : MemoryState) (op : CoreCallOp)
+   | .numLeadingZeros _ _, _ | .numCountOnes _ _, _
+   | .numTrailingZeros _ _, _ | .numCountZeros _ _, _
+   | .numSwapBytes _ _, _ | .numReverseBits _ _, _
+-  | .numToLe _ _, _ | .numFromLe _ _, _ | .numToBe _ _, _ | .numFromBe _ _, _
++  | .numToLe _ _, _ | .uintFrom _ _, _ | .numFromLe _ _, _ | .numToBe _ _, _ | .numFromBe _ _, _
+   | .numNextPowerOfTwo _ _, _ | .numIsPowerOfTwo _, _
+   | .nonZeroGet _ _, _ | .nonZeroNew _ _, _ | .nonZeroNewUnchecked _ _, _
+   | .numOverflowingAdd _ _, _ | .numOverflowingSub _ _, _
+diff --git a/trusted/lean/Trusted/MirAst/Terminators.lean b/trusted/lean/Trusted/MirAst/Terminators.lean
+index 7728fed..27f628f 100644
+--- a/trusted/lean/Trusted/MirAst/Terminators.lean
++++ b/trusted/lean/Trusted/MirAst/Terminators.lean
+@@ -366,6 +366,7 @@ inductive CoreCallOp where
+   | numSwapBytes (width : IntWidth) (signed : Bool)
+   | numReverseBits (width : IntWidth) (signed : Bool)
+   | numToLe (width : IntWidth) (signed : Bool)
++  | uintFrom (src dst : IntWidth)
+   | numFromLe (width : IntWidth) (signed : Bool)
+   | numToBe (width : IntWidth) (signed : Bool)
+   | numFromBe (width : IntWidth) (signed : Bool)
+diff --git a/trusted/lean/Trusted/MirSemantics/Boundary.lean b/trusted/lean/Trusted/MirSemantics/Boundary.lean
+index 582b07f..701e4ea 100644
+--- a/trusted/lean/Trusted/MirSemantics/Boundary.lean
++++ b/trusted/lean/Trusted/MirSemantics/Boundary.lean
+@@ -731,7 +731,7 @@ noncomputable def coreCallOpDynTraitIdsAdmittedV2 (vtables : List VTableDesc) :
+   | .numWrappingShr _ _ | .numRotateLeft _ _ | .numRotateRight _ _
+   | .numLeadingZeros _ _ | .numCountOnes _ _
+   | .numTrailingZeros _ _ | .numCountZeros _ _ | .numSwapBytes _ _
+-  | .numReverseBits _ _ | .numToLe _ _ | .numFromLe _ _ | .numToBe _ _
++  | .numReverseBits _ _ | .numToLe _ _ | .uintFrom _ _ | .numFromLe _ _ | .numToBe _ _
+   | .numFromBe _ _ | .numNextPowerOfTwo _ _ | .numIsPowerOfTwo _
+   | .numOverflowingAdd _ _ | .numOverflowingSub _ _ | .numOverflowingMul _ _
+   | .nonZeroGet _ _ | .nonZeroNew _ _ | .nonZeroNewUnchecked _ _
+diff --git a/trusted/lean/Trusted/MirSemantics/CoreContracts.lean b/trusted/lean/Trusted/MirSemantics/CoreContracts.lean
+index d1e841f..6dfbf3e 100644
+--- a/trusted/lean/Trusted/MirSemantics/CoreContracts.lean
++++ b/trusted/lean/Trusted/MirSemantics/CoreContracts.lean
+@@ -1224,6 +1224,14 @@ noncomputable def execCoreContractOpInfallible (m : MemoryState)
+       let bits := (truncateBits w lSv.bits).toNat
+       let conv := convertEndianBits profileV2TargetEndian .little w bits
+       .ok (.scalar ⟨w, s, truncateBits w (BitVec.ofNat 128 conv)⟩, m)
++  -- The pinned core implementation consists solely of an IntToInt cast.
++  -- Reject malformed manifests and any change of signedness or narrowing.
++  | .uintFrom src dst, [(.int lw false, .scalar sv)] =>
++    if !IntWidth.beq src lw || !IntWidth.beq sv.width src || sv.signed ||
++        src.bitWidth >= dst.bitWidth || !MirTy.beq dstTy (.int dst false) then
++      .error .unsupported
++    else
++      .ok (.scalar ⟨dst, false, truncateBits src sv.bits⟩, m)
+   | .numFromLe w s, [(.int lw ls, .scalar lSv)] =>
+     if !IntWidth.beq w lw || !(s == ls) || !MirTy.beq dstTy (.int w s) then
+       .error .unsupported
+diff --git a/trusted/lean/Trusted/MirSemantics/Step/CoreDispatchV2.lean b/trusted/lean/Trusted/MirSemantics/Step/CoreDispatchV2.lean
+index 3d70985..b4db1f4 100644
+--- a/trusted/lean/Trusted/MirSemantics/Step/CoreDispatchV2.lean
++++ b/trusted/lean/Trusted/MirSemantics/Step/CoreDispatchV2.lean
+@@ -1183,7 +1183,7 @@ noncomputable def execCoreCallWithMemOutcome (m : MemoryState)
+   | .numWrappingShl _ _ | .numWrappingShr _ _
+   | .numRotateLeft _ _ | .numRotateRight _ _ | .numLeadingZeros _ _
+   | .numCountOnes _ _ | .numTrailingZeros _ _ | .numCountZeros _ _
+-  | .numSwapBytes _ _ | .numReverseBits _ _ | .numToLe _ _ | .numFromLe _ _
++  | .numSwapBytes _ _ | .numReverseBits _ _ | .numToLe _ _ | .uintFrom _ _ | .numFromLe _ _
+   | .numToBe _ _ | .numFromBe _ _ | .numNextPowerOfTwo _ _
+   | .numIsPowerOfTwo _ | .nonZeroGet _ _ | .nonZeroNew _ _
+   | .nonZeroNewUnchecked _ _
+@@ -1400,7 +1400,7 @@ noncomputable def isPureValueCoreCallOpTb : CoreCallOp → Bool
+   | .numSaturatingMul _ _ | .numWrappingShl _ _
+   | .numWrappingShr _ _ | .numLeadingZeros _ _ | .numCountOnes _ _
+   | .numTrailingZeros _ _ | .numCountZeros _ _ | .numSwapBytes _ _
+-  | .numReverseBits _ _ | .numToLe _ _ | .numFromLe _ _ | .numToBe _ _
++  | .numReverseBits _ _ | .numToLe _ _ | .uintFrom _ _ | .numFromLe _ _ | .numToBe _ _
+   | .numFromBe _ _ | .numNextPowerOfTwo _ _
+   | .numOverflowingAdd _ _ | .numOverflowingSub _ _ | .numOverflowingMul _ _
+   | .cmpMin _ _ | .cmpMax _ _ | .cmpClamp _ _ | .memSizeOf _ | .usizeUncheckedSub
 diff --git a/trusted/rustc-capture/src/ctfe.rs b/trusted/rustc-capture/src/ctfe.rs
 index 3c972fe..31328c3 100644
 --- a/trusted/rustc-capture/src/ctfe.rs
@@ -421,3 +581,281 @@ index 3c972fe..31328c3 100644
                      .iter()
                      .chain(s.local_const_roots.iter())
                      .chain(s.selected_const_roots.iter())
+diff --git a/trusted/rustc-capture/src/extract/calls/core_ops.rs b/trusted/rustc-capture/src/extract/calls/core_ops.rs
+index 63e3061..0840e00 100644
+--- a/trusted/rustc-capture/src/extract/calls/core_ops.rs
++++ b/trusted/rustc-capture/src/extract/calls/core_ops.rs
+@@ -459,6 +459,12 @@ pub(in crate::extract) fn core_call_op<'tcx>(
+             tcx.def_path_str(def_id)
+         ));
+     };
++    if path.starts_with("core::convert::num::<impl core::convert::From<")
++        && path.ends_with(">::from")
++        && fn_args.is_empty()
++    {
++        return verify_unsigned_from(tcx, def_id);
++    }
+     let usize_int = IntTy {
+         width: IntWidth::Isize,
+         signed: false,
+@@ -1679,3 +1685,49 @@ pub(in crate::extract) fn check_alloc_global_arg<'tcx>(
+     }
+     Ok(())
+ }
++
++/// Admit the monomorphic, one-block implementation only after checking
++/// the assignment and terminator in the authenticated core instance MIR.
++/// See library/core/src/convert/num.rs (impl_from!) and compiler/rustc_middle/
++/// src/mir/syntax.rs (Rvalue::Cast) in rust-lang/rust at
++/// f8a08b688cbe60acc386ed1fbd1b7cbaaf5576b1.
++fn verify_unsigned_from(tcx: TyCtxt<'_>, did: DefId) -> Result<ir::CoreCallOp> {
++    use rustc_middle::mir;
++
++    let body = tcx.instance_mir(ty::InstanceKind::Item(did));
++    let unexpected =
++        || "expected a single unsigned widening cast in core::convert::From".to_string();
++    if body.arg_count != 1
++        || body.tainted_by_errors.is_some()
++        || body.coroutine.is_some()
++        || body.spread_arg.is_some()
++        || body.basic_blocks.len() != 1
++        || body.local_decls.len() != 2
++    {
++        return Err(unexpected());
++    }
++    let arg = mir::Local::from_u32(1);
++    let src = crate::extract::types::int_ty(body.local_decls[arg].ty)?;
++    let dst_ty = body.local_decls[mir::RETURN_PLACE].ty;
++    let dst = crate::extract::types::int_ty(dst_ty)?;
++    let block = &body.basic_blocks[mir::START_BLOCK];
++    let [stmt] = block.statements.as_slice() else { return Err(unexpected()) };
++    let mir::StatementKind::Assign(assignment) = &stmt.kind else { return Err(unexpected()) };
++    let (place, mir::Rvalue::Cast(mir::CastKind::IntToInt, mir::Operand::Copy(input), out_ty)) =
++        &**assignment
++    else {
++        return Err(unexpected());
++    };
++    if src.signed
++        || dst.signed
++        || src.width.bits() >= dst.width.bits()
++        || place.as_local() != Some(mir::RETURN_PLACE)
++        || input.as_local() != Some(arg)
++        || *out_ty != dst_ty
++        || block.is_cleanup
++        || !matches!(block.terminator().kind, mir::TerminatorKind::Return)
++    {
++        return Err(unexpected());
++    }
++    Ok(ir::CoreCallOp::UintFrom { src: src.width, dst: dst.width })
++}
+diff --git a/trusted/rustc-capture/src/ir/body.rs b/trusted/rustc-capture/src/ir/body.rs
+index baf77af..3cd3693 100644
+--- a/trusted/rustc-capture/src/ir/body.rs
++++ b/trusted/rustc-capture/src/ir/body.rs
+@@ -2768,6 +2768,11 @@ impl Body {
+                         }
+                         (CoreCallOp::NumIsPowerOfTwo(ity), [l_ty])
+                             if !ity.signed && *l_ty == Ty::Int(*ity) && dst_ty == Ty::Bool => {}
++                        (CoreCallOp::UintFrom { src, dst }, [Ty::Int(input)])
++                            if !input.signed
++                                && input.width == *src
++                                && src.bits() < dst.bits()
++                                && dst_ty == Ty::Int(IntTy { width: *dst, signed: false }) => {}
+                         (CoreCallOp::NonZeroGet(ity), [nz_ty])
+                             if *nz_ty == Ty::NonZero(*ity) && dst_ty == Ty::Int(*ity) => {}
+                         (CoreCallOp::NonZeroNew(ity), [v_ty])
+@@ -4451,6 +4456,7 @@ impl Body {
+                         | CoreCallOp::NumSwapBytes(_)
+                         | CoreCallOp::NumReverseBits(_)
+                         | CoreCallOp::NumToLe(_)
++                        | CoreCallOp::UintFrom { .. }
+                         | CoreCallOp::NumFromLe(_)
+                         | CoreCallOp::NumToBe(_)
+                         | CoreCallOp::NumFromBe(_)
+diff --git a/trusted/rustc-capture/src/ir/terminators.rs b/trusted/rustc-capture/src/ir/terminators.rs
+index eab7524..daec4ab 100644
+--- a/trusted/rustc-capture/src/ir/terminators.rs
++++ b/trusted/rustc-capture/src/ir/terminators.rs
+@@ -14,7 +14,7 @@ use super::{
+     body::Body,
+     rvalues::{BinOp, Operand, Place},
+     serialize::serialize_switch_targets_decimal,
+-    types::{IntTy, Mutability, Ty, is_unicode_scalar},
++    types::{IntTy, IntWidth, Mutability, Ty, is_unicode_scalar},
+ };
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+@@ -180,6 +180,10 @@ pub enum CoreCallOp {
+     NumReverseBits(IntTy),
+     NumToLe(IntTy),
+     NumFromLe(IntTy),
++    UintFrom {
++        src: IntWidth,
++        dst: IntWidth,
++    },
+     NumToBe(IntTy),
+     NumFromBe(IntTy),
+     NumNextPowerOfTwo(IntTy),
+@@ -1014,6 +1018,7 @@ impl Terminator {
+                     | CoreCallOp::NumSwapBytes(_)
+                     | CoreCallOp::NumReverseBits(_)
+                     | CoreCallOp::NumToLe(_)
++                    | CoreCallOp::UintFrom { .. }
+                     | CoreCallOp::NumFromLe(_)
+                     | CoreCallOp::NumToBe(_)
+                     | CoreCallOp::NumFromBe(_)
+diff --git a/trusted/rustc-capture/src/lean.rs b/trusted/rustc-capture/src/lean.rs
+index d614e34..f2d47fa 100644
+--- a/trusted/rustc-capture/src/lean.rs
++++ b/trusted/rustc-capture/src/lean.rs
+@@ -169,6 +169,10 @@ fn list_chunk_lines<T>(values: &[T], indent: usize, render: impl Fn(&T) -> Strin
+ /// and equal types render equal right-hand sides.
+ #[derive(Default)]
+ struct TyDefs {
++    // Keep byte lists separate from type abbreviations. Deterministic first
++    // occurrence order, including shared chunks across different constants.
++    byte_defs: RefCell<Vec<String>>,
++    byte_index: RefCell<HashMap<String, usize>>,
+     /// Each hoisted type's rendered right-hand side, in definition order: the
+     /// types nested in a type precede it.
+     defs: RefCell<Vec<String>>,
+@@ -194,8 +198,25 @@ impl TyDefs {
+         Self::name(index)
+     }
+ 
++    fn intern_bytes(&self, rhs: String) -> String {
++        if let Some(index) = self.byte_index.borrow().get(&rhs) {
++            return format!("rodata_{index}");
++        }
++        let mut defs = self.byte_defs.borrow_mut();
++        let index = defs.len();
++        defs.push(rhs.clone());
++        self.byte_index.borrow_mut().insert(rhs, index);
++        format!("rodata_{index}")
++    }
++
+     fn render_defs(&self) -> String {
+         let mut out = String::new();
++        for (index, rhs) in self.byte_defs.borrow().iter().enumerate() {
++            let _ = writeln!(
++                out,
++                "def rodata_{index} : _root_.List Trusted.MirAst.RodataByte :=\n  {rhs}\n"
++            );
++        }
+         for (index, rhs) in self.defs.borrow().iter().enumerate() {
+             let name = Self::name(index);
+             let _ = writeln!(out, "abbrev {name} : Trusted.MirAst.MirTy :=\n  {rhs}\n");
+@@ -412,21 +433,38 @@ fn ty_at(tys: &TyDefs, t: &Ty, indent: usize) -> String {
+     }
+ }
+ 
+-fn rodata_bytes_at(bytes: &[RodataByte], indent: usize) -> String {
++fn rodata_literal(bytes: &[RodataByte], indent: usize) -> String {
+     list_chunk_lines(bytes, indent, |b| match b {
+         RodataByte::Uninit => "Trusted.MirAst.RodataByte.uninit".into(),
+         RodataByte::Init { byte } => format!("(Trusted.MirAst.RodataByte.init {byte})"),
+     })
+ }
+ 
+-fn const_lit_at(lit: &ConstLit, indent: usize) -> String {
++/// Balanced append alone bounds parser depth but still leaves a single
++/// compiled function with tens of thousands of literal constructors.
++/// Name bounded sublists before the body that refers to them. Sharing
++/// immutable list data does not merge allocation identities, provenance,
++/// alignment, offsets or lengths in the surrounding constant operands.
++fn rodata_bytes_at(tys: &TyDefs, bytes: &[RodataByte], indent: usize) -> String {
++    const CHUNK: usize = 128;
++    if bytes.len() <= CHUNK {
++        return rodata_literal(bytes, indent);
++    }
++    let parts: Vec<String> = bytes
++        .chunks(CHUNK)
++        .map(|part| tys.intern_bytes(rodata_literal(part, 2)))
++        .collect();
++    tys.intern_bytes(join_balanced_slice(&parts, Some(2), &|name, _| name.clone()))
++}
++
++fn const_lit_at(tys: &TyDefs, lit: &ConstLit, indent: usize) -> String {
+     match lit {
+         ConstLit::ZeroSized => "Trusted.MirAst.ConstLit.zeroSized".into(),
+         ConstLit::Scalar { bits } => {
+             format!("(Trusted.MirAst.ConstLit.scalar (BitVec.ofNat 128 {bits}))")
+         }
+         ConstLit::RodataBytes { bytes } => {
+-            format!("(Trusted.MirAst.ConstLit.rodataBytes {})", rodata_bytes_at(bytes, indent + 2))
++            format!("(Trusted.MirAst.ConstLit.rodataBytes {})", rodata_bytes_at(tys, bytes, indent + 2))
+         }
+         ConstLit::RodataRef { bytes, align_log2, offset_bytes, slice_len } => {
+             let slice_str = match slice_len {
+@@ -435,7 +473,7 @@ fn const_lit_at(lit: &ConstLit, indent: usize) -> String {
+             };
+             format!(
+                 "(Trusted.MirAst.ConstLit.rodataRef {} {align_log2} {offset_bytes} {slice_str})",
+-                rodata_bytes_at(bytes, indent + 2)
++                rodata_bytes_at(tys, bytes, indent + 2)
+             )
+         }
+         ConstLit::FnPtr { callee } => format!("(Trusted.MirAst.ConstLit.fnPtr {callee})"),
+@@ -489,7 +527,7 @@ fn operand_at(tys: &TyDefs, op: &Operand, indent: usize) -> String {
+         Operand::Constant { ty: t, lit } => format!(
+             "(Trusted.MirAst.Operand.constant (Trusted.MirAst.ConstOperand.mk {} {}))",
+             ty_at(tys, t, indent),
+-            const_lit_at(lit, indent)
++            const_lit_at(tys, lit, indent)
+         ),
+     }
+ }
+@@ -1005,6 +1043,11 @@ fn core_call_op(tys: &TyDefs, op: &CoreCallOp, indent: usize) -> String {
+             ity.width.lean_name(),
+             ity.signed
+         ),
++        CoreCallOp::UintFrom { src, dst } => format!(
++            "(Trusted.MirAst.CoreCallOp.uintFrom Trusted.MirAst.IntWidth.{} Trusted.MirAst.IntWidth.{})",
++            src.lean_name(),
++            dst.lean_name()
++        ),
+         CoreCallOp::NumFromLe(ity) => format!(
+             "(Trusted.MirAst.CoreCallOp.numFromLe Trusted.MirAst.IntWidth.{} {})",
+             ity.width.lean_name(),
+@@ -1897,11 +1940,11 @@ mod tests {
+ 
+     use super::{
+         MAX_LIST_CHUNK_LEN, TyDefs, block_at, identity, list, list_pretty, render,
+-        render_shard_module,
++        render_shard_module, rodata_bytes_at, rodata_literal,
+     };
+     use crate::ir::{
+         Block, Body, ConstLit, EnumTagRepr, EnumTy, IntTy, IntWidth, Mutability, Operand, Place,
+-        PlaceElem, Program, Rvalue, Scope, Statement, StructTy, Terminator, Ty,
++        PlaceElem, Program, RodataByte, Rvalue, Scope, Statement, StructTy, Terminator, Ty,
+     };
+ 
+     fn max_paren_depth(text: &str) -> usize {
+@@ -2141,6 +2184,27 @@ mod tests {
+         assert!(!selected_rendered.contains("bodies_chunk_"), "{selected_rendered}");
+     }
+ 
++    #[test]
++    fn long_rodata_lists_keep_order_tail_and_uninit() {
++        let tys = TyDefs::default();
++        let mut bytes = vec![RodataByte::Init { byte: 9 }; 256];
++        bytes.push(RodataByte::Uninit);
++        let first = rodata_bytes_at(&tys, &bytes, 4);
++        let defs = tys.render_defs();
++        assert_eq!(rodata_bytes_at(&tys, &bytes, 12), first);
++        assert_eq!(tys.render_defs(), defs);
++        assert_eq!(defs.matches("RodataByte.init 9)").count(), 128);
++        assert_eq!(defs.matches("RodataByte.uninit").count(), 1);
++        assert_eq!(defs.matches("def rodata_").count(), 3);
++        let refs: Vec<_> = tys.byte_defs.borrow()[2]
++            .split(|c: char| !c.is_alphanumeric() && c != '_')
++            .filter(|s| s.starts_with("rodata_"))
++            .map(str::to_string)
++            .collect();
++        assert_eq!(refs, ["rodata_0", "rodata_0", "rodata_1"]);
++        assert_eq!(rodata_bytes_at(&tys, &bytes[..128], 2), rodata_literal(&bytes[..128], 2));
++    }
++
+     #[test]
+     fn render_chunks_large_programs_and_long_lists_with_balanced_append() {
+         let bodies: Vec<Body> = (0..130)

@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Compare both Charon reconstruction modes on the same unmodified driver.
+set -euo pipefail
+export LC_ALL=C
+v=$(cd "$(dirname "$0")/.." && pwd)
+nv=$(realpath "${1:?nvdriver checkout}")
+out=$(realpath -m "${2:?new output directory}")
+old=$(realpath "${3:?unpatched Aeneas binary}")
+new=$(realpath "${4:?patched Aeneas binary}")
+test -x "$old" && test -x "$new"
+test "$(git -C "$nv" rev-parse HEAD)" = c1121e078279c175d18726fef2dbaa60e727ce1a
+git -C "$nv" diff --quiet HEAD -- src
+mkdir "$out"
+export CARGO_TARGET_DIR="$out/target"
+export RUSTUP_TOOLCHAIN=nightly-2026-11-25
+charon_bin=$(command -v charon)
+cd "$nv/src/nvidia"
+ulimit -s 65536
+
+extract() {
+  local module=$1 mode=$2 key=${1##*::}
+  shift 2
+  mkdir -p "$out/$mode"
+  "$charon_bin" cargo --preset=aeneas --sysroot default --error-on-warnings \
+    --start-from "crate::$module" --dest-file="$out/$mode/$key.llbc" "$@" -- --lib \
+    >"$out/$mode/$key.charon.log" 2>&1
+}
+
+translate() (
+  local tool=$1 mode=$2 key=$3 version=$4
+  cd "$out/$mode"
+  mkdir -p "$version/$key"
+  "$tool" -print-error-emitters -no-progress-bar -backend lean \
+    -dest "$version/$key" "$key.llbc" >"$version/$key.log" 2>&1
+)
+
+for module in compute::gv100 channels controls::expand_policy note::translated mmu::fault_decode controls le; do
+  key=${module##*::}
+  extract "$module" shared --no-code-duplication
+  before=0
+  translate "$old" shared "$key" old || before=$?
+  if [[ "$key" == controls ]]; then
+    test "$before" = 2
+    grep -q 'Fatal error: exception Failure("nth")' "$out/shared/old/$key.log"
+  else
+    test "$before" = 1
+  fi
+  grep -q 'Ignoring the body' "$out/shared/old/$key.log"
+  after=0
+  translate "$new" shared "$key" new || after=$?
+  if grep -q 'Ignoring the body' "$out/shared/new/$key.log"; then
+    echo "forward-join regression in $module" >&2
+    exit 1
+  fi
+  case "$key" in
+    le)
+      # Record the known failure. Do not count partial Lean as a translation.
+      test "$after" = 1
+      grep -q 'Unimplemented' "$out/shared/new/$key.log"
+      ;;
+    controls)
+      test "$after" = 0
+      grep -Eq '^def controls[.]fill_policy_query( |$)' "$out/shared/new/$key/Controls.lean"
+      ;;
+    *)
+      test "$after" = 0
+      extract "$module" ordinary
+      translate "$old" ordinary "$key" old
+      diff -r "$out/ordinary/old/$key" "$out/shared/new/$key"
+      ;;
+  esac
+  printf '%s old=%s new=%s\n' "$module" "$before" "$after"
+done
+
+# Isolate the fixed point over the slots array from the cost of translating
+# all 2,107 initializers. The table is an external dependency of this check.
+extract rmapi::control_lookup lookup --opaque crate::rmapi::control_table::METHODS
+translate "$new" lookup control_lookup new
+grep -Eq '^def rmapi[.]control_lookup[.]index_by_id( |$)' "$out/lookup/new/control_lookup/ControlLookup.lean"
+
+python3 "$v/model_gv100.py" "$out/shared/new/gv100/Gv100.lean" "$out/Bindings.lean"
+cmp "$v/aeneas/Bindings.lean" "$out/Bindings.lean"
+bash "$v/core.sh" "$nv" "$out/anneal" anneal
+cmp "$v/anneal/Captured.lean" "$out/anneal/whole-mir/Captured.lean"
+echo 'GV100 model and proof input match.'
+
+python3 "$v/toolchains/model_lookup.py" "$nv/src/nvidia/src/rmapi/control_table.rs" \
+  "$out/lookup/new/control_lookup/ControlLookup.lean" "$out/ControlLookup.lean"
+gzip -dc "$v/toolchains/ControlLookup.lean.gz" | cmp - "$out/ControlLookup.lean"
+bash "$v/core.sh" "$nv" "$out/extended" anneal-extended
+python3 "$v/toolchains/check_capture.py" "$nv" "$out/extended/whole-mir"
