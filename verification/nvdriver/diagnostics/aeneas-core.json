@@ -1,0 +1,53 @@
+{
+  "input_sha256": "a83559e65ec115b00e32936ad0b87e2dd5e627f45c6494b6ca6142d1022a1b81",
+  "exit": 2,
+  "generated_lean_files": 0,
+  "body_ignored_messages": 2199,
+  "error_messages": 28509,
+  "common_diagnostics": [
+    [
+      "Internal error: please file an issue",
+      23994
+    ],
+    [
+      "Breaks to outer loops are not supported yet",
+      1937
+    ],
+    [
+      "Continue to outer loops are not supported yet",
+      230
+    ],
+    [
+      "Dynamic trait types are not supported yet",
+      47
+    ],
+    [
+      "Early returns inside of loops are not supported yet",
+      32
+    ],
+    [
+      "Unimplemented",
+      22
+    ],
+    [
+      "Unimplemented: found an occurrence of a lifetime constraint relating",
+      22
+    ],
+    [
+      "Internal error, please file an issue",
+      15
+    ]
+  ],
+  "failure": [
+    "Fatal error: exception Aeneas.Errors.CFailure(_)"
+  ],
+  "tail": [
+    "Called from Stdlib__List.map in file \"list.ml\", line 88, characters 15-19",
+    "Called from Stdlib__List.map in file \"list.ml\", line 90, characters 14-21",
+    "Called from Stdlib__List.map in file \"list.ml\", line 89, characters 15-19",
+    "Called from Stdlib__List.map in file \"list.ml\", line 90, characters 14-21",
+    "Called from Aeneas__Translate.translate_crate_to_pure in file \"Translate.ml\", lines 422-423, characters 10-71",
+    "Called from Aeneas__Translate.translate_crate in file \"Translate.ml\", line 2218, characters 31-71",
+    "Called from Dune__exe__Main in file \"Main.ml\", lines 764-765, characters 8-37"
+  ]
+}

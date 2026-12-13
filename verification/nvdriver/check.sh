@@ -27,6 +27,7 @@ cp "$here"/anneal/*.lean .
 printf 'name = "NvMir"\n[[lean_lib]]\nname = "Trusted"\n[[lean_lib]]\nname = "Anneal"\n' >lakefile.toml
 check_mir() {
   lake build Trusted.MirSemantics Anneal.MirWp
+  lake env lean "$here/anneal/abi/Captured.lean"
   for f in Captured Universal Baseline; do
     lake env lean -o ".lake/build/lib/lean/$f.olean" "$f.lean"
   done

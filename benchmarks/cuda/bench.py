@@ -8,6 +8,7 @@ here = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
 parser.add_argument("ptx", type=Path)
 parser.add_argument("--report", type=Path, default=Path("cuda-report.json"))
+parser.add_argument("--check-only", action="store_true", help="run correctness cases and skip timing")
 parser.add_argument("--samples", type=int, default=17)
 parser.add_argument("--batch", type=int, default=40)
 opt = parser.parse_args()
@@ -154,6 +155,9 @@ kernels = { "old": compile_kernel("old",here/"reference/map_double.ptx","map_dou
 for t in widths:
     kernels[str(t)]=compile_kernel(str(t),opt.ptx/f"sum_u32_{t}.ptx",f"sum_u32_{t}")
 report["cases"]=check()
+if opt.check_only:
+    print("passed", report["cases"], before, flush=True)
+    raise SystemExit(0)
 report["before_timing"]=gpu()
 for n in (1048576,8388621):
     report["results"][n] = {}

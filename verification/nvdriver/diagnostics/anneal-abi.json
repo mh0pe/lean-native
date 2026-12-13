@@ -1,0 +1,248 @@
+{
+  "status": "unsupported",
+  "diagnostics": [
+    "48 required obligations are unsupported"
+  ],
+  "unsupported": [
+    {
+      "def_id": 19,
+      "path": "DRIVER_VERSION",
+      "reason": "whole-crate obligation is unsupported: Const { is_type_const: false }: unsupported constant type &'{erased} [u8]"
+    },
+    {
+      "def_id": 22,
+      "path": "<PciInfo as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 23,
+      "path": "<PciInfo as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 26,
+      "path": "<IoctlXfer as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 27,
+      "path": "<IoctlXfer as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 30,
+      "path": "<CardInfo as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 32,
+      "path": "<CardInfo as Wire>::encode",
+      "reason": "unsupported type: core::iter::Enumerate<core::slice::Iter<'{erased}, u8>>"
+    },
+    {
+      "def_id": 35,
+      "path": "<AllocOsEvent as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 36,
+      "path": "<AllocOsEvent as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 39,
+      "path": "<FreeOsEvent as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 40,
+      "path": "<FreeOsEvent as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 43,
+      "path": "<StatusCode as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 44,
+      "path": "<StatusCode as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 47,
+      "path": "<RmApiVersion as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 49,
+      "path": "<RmApiVersion as Wire>::encode",
+      "reason": "unsupported type: core::iter::Enumerate<core::slice::Iter<'{erased}, u8>>"
+    },
+    {
+      "def_id": 52,
+      "path": "<QueryDeviceIntr as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 53,
+      "path": "<QueryDeviceIntr as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 56,
+      "path": "<SysParams as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 57,
+      "path": "<SysParams as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 60,
+      "path": "<RegisterFd as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 61,
+      "path": "<RegisterFd as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 64,
+      "path": "<ExportDmaBuf as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 68,
+      "path": "<ExportDmaBuf as Wire>::encode",
+      "reason": "unsupported type: core::iter::Enumerate<core::slice::Iter<'{erased}, u32>>"
+    },
+    {
+      "def_id": 71,
+      "path": "<WaitOpenComplete as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 72,
+      "path": "<WaitOpenComplete as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 75,
+      "path": "<RmControl as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 76,
+      "path": "<RmControl as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 79,
+      "path": "<RmAlloc as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 80,
+      "path": "<RmAlloc as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 83,
+      "path": "<RmFree as Wire>::decode",
+      "reason": "unsupported type: core::array::TryFromSliceError"
+    },
+    {
+      "def_id": 84,
+      "path": "<RmFree as Wire>::encode",
+      "reason": "bb4 terminator: unsupported core/alloc call `core::slice::<impl [T]>::fill`"
+    },
+    {
+      "def_id": 94,
+      "path": "<WireError as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 108,
+      "path": "<NvStatus as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 126,
+      "path": "<PciInfo as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 141,
+      "path": "<IoctlXfer as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 165,
+      "path": "<CardInfo as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 182,
+      "path": "<AllocOsEvent as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 198,
+      "path": "<FreeOsEvent as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 214,
+      "path": "<StatusCode as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 231,
+      "path": "<RmApiVersion as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 246,
+      "path": "<QueryDeviceIntr as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 259,
+      "path": "<SysParams as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 272,
+      "path": "<RegisterFd as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 302,
+      "path": "<ExportDmaBuf as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 319,
+      "path": "<WaitOpenComplete as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 338,
+      "path": "<RmControl as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 359,
+      "path": "<RmAlloc as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    },
+    {
+      "def_id": 375,
+      "path": "<RmFree as core::fmt::Debug>::fmt",
+      "reason": "non-local dyn trait `core::fmt::Debug` is unsupported"
+    }
+  ]
+}

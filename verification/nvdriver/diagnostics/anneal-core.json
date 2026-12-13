@@ -1,0 +1,7 @@
+{
+  "status": "unsupported",
+  "diagnostics": [
+    "CTFE and constant references to static `rmapi::control_table::METHODS` in `rmapi::control_lookup::N` are unsupported; CTFE and constant references to static `rmapi::control_table::METHODS` in `rmapi::control_lookup::index_by_id` are unsupported"
+  ],
+  "unsupported": []
+}

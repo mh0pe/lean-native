@@ -57,8 +57,9 @@ def body_0 : Trusted.MirAst.Body :=
         cleanup := false
       } : Trusted.MirAst.BasicBlock)
     ],
-    identity := (Trusted.MirAst.stringAppend (_root_.String.ofList [(_root_.Char.ofNat 114), (_root_.Char.ofNat 117), (_root_.Char.ofNat 115), (_root_.Char.ofNat 116), (_root_.Char.ofNat 45), (_root_.Char.ofNat 112), (_root_.Char.ofNat 97), (_root_.Char.ofNat 116), (_root_.Char.ofNat 104), (_root_.Char.ofNat 45), (_root_.Char.ofNat 118), (_root_.Char.ofNat 49), (_root_.Char.ofNat 58), (_root_.Char.ofNat 58), (_root_.Char.ofNat 101), (_root_.Char.ofNat 120)])
-      (_root_.String.ofList [(_root_.Char.ofNat 112), (_root_.Char.ofNat 101), (_root_.Char.ofNat 99), (_root_.Char.ofNat 116), (_root_.Char.ofNat 101), (_root_.Char.ofNat 100), (_root_.Char.ofNat 95), (_root_.Char.ofNat 111), (_root_.Char.ofNat 117), (_root_.Char.ofNat 116), (_root_.Char.ofNat 112), (_root_.Char.ofNat 117), (_root_.Char.ofNat 116)])),
+    identity := (Trusted.MirAst.stringAppend (_root_.String.ofList [(_root_.Char.ofNat 114), (_root_.Char.ofNat 117), (_root_.Char.ofNat 115), (_root_.Char.ofNat 116), (_root_.Char.ofNat 45), (_root_.Char.ofNat 112), (_root_.Char.ofNat 97), (_root_.Char.ofNat 116), (_root_.Char.ofNat 104), (_root_.Char.ofNat 45), (_root_.Char.ofNat 118), (_root_.Char.ofNat 49), (_root_.Char.ofNat 58), (_root_.Char.ofNat 58), (_root_.Char.ofNat 99), (_root_.Char.ofNat 111)])
+      (Trusted.MirAst.stringAppend (_root_.String.ofList [(_root_.Char.ofNat 109), (_root_.Char.ofNat 112), (_root_.Char.ofNat 117), (_root_.Char.ofNat 116), (_root_.Char.ofNat 101), (_root_.Char.ofNat 58), (_root_.Char.ofNat 58), (_root_.Char.ofNat 103), (_root_.Char.ofNat 118), (_root_.Char.ofNat 49), (_root_.Char.ofNat 48), (_root_.Char.ofNat 48), (_root_.Char.ofNat 58), (_root_.Char.ofNat 58), (_root_.Char.ofNat 101), (_root_.Char.ofNat 120)])
+        (_root_.String.ofList [(_root_.Char.ofNat 112), (_root_.Char.ofNat 101), (_root_.Char.ofNat 99), (_root_.Char.ofNat 116), (_root_.Char.ofNat 101), (_root_.Char.ofNat 100), (_root_.Char.ofNat 95), (_root_.Char.ofNat 111), (_root_.Char.ofNat 117), (_root_.Char.ofNat 116), (_root_.Char.ofNat 112), (_root_.Char.ofNat 117), (_root_.Char.ofNat 116)]))),
     isExternal := false,
     abi := Trusted.MirAst.AbiKind.rust
   }

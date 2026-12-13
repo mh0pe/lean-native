@@ -1,0 +1,43 @@
+{
+  "status": "unsupported",
+  "diagnostics": [
+    "7 required obligations are unsupported"
+  ],
+  "unsupported": [
+    {
+      "def_id": 17,
+      "path": "compute::gv100::CODE",
+      "reason": "whole-crate obligation is unsupported: Const { is_type_const: false }: unsupported constant type &'{erased} [u8; 256_usize]"
+    },
+    {
+      "def_id": 6,
+      "path": "channels::GpEntry::encode",
+      "reason": "bb10 terminator: unsupported core/alloc call `core::convert::num::<impl core::convert::From<u32> for u64>::from`"
+    },
+    {
+      "def_id": 9,
+      "path": "channels::method_header",
+      "reason": "bb18 terminator: unsupported core/alloc call `core::convert::num::<impl core::convert::From<u16> for u32>::from`"
+    },
+    {
+      "def_id": 24,
+      "path": "compute::gv100::Bindings::validate",
+      "reason": "unsupported type: core::iter::Enumerate<core::slice::Iter<'{erased}, u64>>"
+    },
+    {
+      "def_id": 25,
+      "path": "compute::gv100::field",
+      "reason": "bb1 terminator: unsupported core/alloc call `core::convert::num::<impl core::convert::From<u16> for usize>::from`"
+    },
+    {
+      "def_id": 27,
+      "path": "compute::gv100::write_qmd",
+      "reason": "unsupported type: core::slice::IterMut<'{erased}, u32>"
+    },
+    {
+      "def_id": 29,
+      "path": "compute::gv100::write_constants",
+      "reason": "unsupported type: core::slice::IterMut<'{erased}, u32>"
+    }
+  ]
+}
