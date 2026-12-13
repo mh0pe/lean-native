@@ -1,5 +1,5 @@
 import LeanNative.CUDA.Eval
-import LeanNative.CUDA.MapLower
+import LeanNative.CUDA.Indexed
 
 /-!
 # PTX assembler fixtures (`LeanNative.CUDA.PTXFixtures`)
@@ -16,7 +16,7 @@ namespace LeanNative.CUDA
 /-- Write every `mapPTXFixtures` module to `dir`; exit code `1` if the lowering rejects one. -/
 def emitMapPTXFixtures (dir : System.FilePath) : IO UInt32 := do
   IO.FS.createDirAll dir
-  for (stem, m?) in mapPTXFixtures do
+  for (stem, m?) in mapPTXFixtures ++ indexedFixtures do
     let some m := m? | IO.eprintln s!"lowering rejected fixture {stem}"; return 1
     let path := dir / s!"{stem}.ptx"
     IO.FS.writeFile path (ppPTXModule m)

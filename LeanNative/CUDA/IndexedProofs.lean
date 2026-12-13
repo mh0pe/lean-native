@@ -1,0 +1,150 @@
+import LeanNative.CUDA.Eval
+import LeanNative.CUDA.Indexed
+
+namespace LeanNative.CUDA
+namespace IndexedProofs
+
+set_option maxHeartbeats 5000000
+set_option maxRecDepth 8000
+
+/-- Execute a straight-line slice with the same instruction evaluator as the SIMT model.
+The slice contains only unpredicated instructions and has no branch or barrier. -/
+def runSlice (cta : PTXCTAState) (th : PTXThreadState) (dst : String) :
+    List PTXStmt → PTXOutcome (BitVec 64)
+  | [] => th.regs.readScalarChecked dst
+  | .instr none ins :: rest =>
+    (execNonBarrierInstr [] cta th ins).bind fun r =>
+      runSlice { cta with globalMem := r.2.1, sharedMem := r.2.2.1, epochLog := r.2.2.2 } r.1 dst rest
+  | _ => .invalidOperand "unexpected statement"
+
+def oldIndex : List PTXStmt :=
+  [ .instr none (.mov .u32 "%idx0" (.sreg .ctaidX))
+  , .instr none (.cvt .none .u64 .u32 "%rd3" (.reg "%idx0"))
+  , .instr none (.mov .u32 "%idx0" (.sreg .ntidX))
+  , .instr none (.cvt .none .u64 .u32 "%rd4" (.reg "%idx0"))
+  , .instr none (.mov .u32 "%idx0" (.sreg .tidX))
+  , .instr none (.cvt .none .u64 .u32 "%rd5" (.reg "%idx0"))
+  , .instr none (.mul .lo .u64 "%rd6" (.reg "%rd3") (.reg "%rd4"))
+  , .instr none (.add .none .u64 "%rd7" (.reg "%rd6") (.reg "%rd5")) ]
+
+def coord (x : Nat) := BitVec.ofNat 64 x &&& 0xffffffff#64
+
+theorem old_index_result (c : PTXCTAState) (t : Dim3) :
+    runSlice c {tid := t} "%rd7" oldIndex =
+      .ok (coord c.ctaId.x * coord c.blockDim.x + coord t.x) := by
+  change PTXOutcome.ok ((coord c.ctaId.x &&& 0xffffffff#64) *
+    (coord c.blockDim.x &&& 0xffffffff#64) + (coord t.x &&& 0xffffffff#64)) = _
+  simp [coord, BitVec.and_assoc]
+
+theorem new_index_result (c : PTXCTAState) (t : Dim3) :
+    runSlice c {tid := t} "%rd7" (mapIndexGuard.take 5) =
+      .ok (coord c.ctaId.x * coord c.blockDim.x + coord t.x) := by
+  change PTXOutcome.ok ((coord c.ctaId.x &&& 0xffffffff#64) *
+    (coord c.blockDim.x &&& 0xffffffff#64) + (coord t.x &&& 0xffffffff#64)) = _
+  simp [coord, BitVec.and_assoc]
+
+theorem index_equivalence (c : PTXCTAState) (t : Dim3) :
+    runSlice c {tid := t} "%rd7" (mapIndexGuard.take 5) =
+      runSlice c {tid := t} "%rd7" oldIndex :=
+  (new_index_result c t).trans (old_index_result c t).symm
+
+def word (seed i : BitVec 32) := seed ^^^ (i * 0x9e3779b9#32)
+
+theorem word_low (seed i : BitVec 64) :
+    (seed ^^^ (i * 0x9e3779b9#64)).truncate 32 =
+      word (seed.truncate 32) (i.truncate 32) := by
+  simp [word, BitVec.truncate, BitVec.setWidth_xor]
+  exact BitVec.setWidth_mul _ _ (by decide)
+
+theorem offset_in_bounds (base n i : Nat) (valid : validWords base n) (active : i < n) :
+    (base + 4*i) % 4 = 0 ∧ base + 4*i + 4 ≤ base + 4*n ∧ base + 4*i < 2^64 := by
+  simp [validWords] at valid
+  omega
+
+theorem no_alias (base i j : Nat) (h : i < j) : base + 4*i + 4 ≤ base + 4*j := by omega
+
+theorem reject_redefinition : lowerIndexedKernel "bad" (.letOp 0 (.scalar .i32)
+    (.mul .i32) [0,1] (.ret 0)) = none := by decide +kernel
+
+theorem reject_unbound : lowerIndexedKernel "bad" (.ret 7) = none := by decide +kernel
+
+theorem reject_partial_warp : lowerSum .sm80 33 = none := by decide +kernel
+
+
+/-- Obtain exactly the three body instructions from the lowering. An active
+lane has already satisfied the common predicate. Refuse any other guard. -/
+def activeSlice : List PTXStmt → List PTXStmt
+  | .instr (some g) i :: tail =>
+    if g = mapLaneGuard then .instr none i :: activeSlice tail else []
+  | _ => []
+
+def helloSteps : List PTXStmt :=
+  match lowerIndexedBody [0,1] nvHelloBody with
+  | some (steps, 4) => activeSlice steps
+  | _ => []
+
+def runWord (c : PTXCTAState) (seed i : BitVec 64) :=
+  let regs := (PTXRegFile.empty.setScalarRaw "%r0" i).setScalarRaw "%r1" seed
+  (runSlice c {tid := ⟨0,0,0⟩, regs} "%r4" helloSteps).bind fun value =>
+    .ok (value.truncate 32)
+
+theorem emitted_word (c : PTXCTAState) (seed i : BitVec 64) :
+    runWord c seed i = .ok (word (seed.truncate 32) (i.truncate 32)) := by
+  change PTXOutcome.ok (((seed ^^^ ((((i &&& 0xffffffff#64) * 0x9e3779b9#64) &&&
+    0xffffffff#64))) &&& 0xffffffff#64).truncate 32) = _
+  simp [word, BitVec.truncate, BitVec.setWidth_mul _ _ (show 32 ≤ 64 by decide),
+    show ∀ x : BitVec 32, x &&& 0xffffffff#32 = x from fun _ => BitVec.and_allOnes]
+
+/-- The actual multi-CTA evaluator must leave the fourth sentinel intact.
+The third lane has a wrapped product and comes from a different CTA. -/
+def helloWitness : Option (List (Option (BitVec 64))) := do
+  let k ← lowerIndexedKernel "native_hello" nvHelloBody
+  let .ok m := evalPTXKernel 100 k ⟨2,1,1⟩ ⟨2,1,1⟩
+    ⟨Array.replicate 16 0xaa⟩ ⟨[("out_ptr", 0#64), ("seed", 1#64), ("n", 3#64)]⟩
+    | none
+  return [0,4,8,12].map fun x => m.loadBits x 4
+
+theorem hello_witness : helloWitness =
+    some [some 1#64, some 0x9e3779b8#64, some 0x3c6ef373#64, some 0xaaaaaaaa#64] := by
+  decide +kernel
+
+/-- List the source lanes reaching a given lane after butterfly exchanges,
+starting from the last exchange and tracing both summands. -/
+def contributors : List Nat → Nat → List Nat
+  | [], lane => [lane]
+  | d :: ds, lane => contributors ds lane ++ contributors ds (lane ^^^ d)
+
+def distances : List Nat := [1,2,4,8,16]
+
+theorem lane_zero_all : contributors distances.reverse 0 = List.range 32 := by decide +kernel
+
+def butterfly (f : Nat → BitVec 32) : List Nat → Nat → BitVec 32
+  | [], lane => f lane
+  | d :: ds, lane => butterfly f ds lane + butterfly f ds (lane ^^^ d)
+
+def total (f : Nat → BitVec 32) (xs : List Nat) : BitVec 32 :=
+  xs.foldr (fun i acc => f i + acc) 0
+
+theorem total_append (f : Nat → BitVec 32) (xs ys : List Nat) :
+    total f (xs ++ ys) = total f xs + total f ys := by
+  induction xs with
+  | nil => simp [total]
+  | cons a xs ih =>
+    change f a + total f (xs ++ ys) = (f a + total f xs) + total f ys
+    rw [ih, BitVec.add_assoc]
+
+theorem butterfly_total (f : Nat → BitVec 32) (ds : List Nat) (lane : Nat) :
+    butterfly f ds lane = total f (contributors ds lane) := by
+  induction ds generalizing lane with
+  | nil => simp [butterfly, total, contributors]
+  | cons d ds ih => simp only [butterfly, contributors, total_append, ih]
+
+theorem warp_sum (f : Nat → BitVec 32) :
+    butterfly f distances.reverse 0 = total f (List.range 32) := by
+  rw [butterfly_total, lane_zero_all]
+
+theorem atomic_order (x a b : BitVec 32) : (x+a)+b = (x+b)+a := by
+  rw [BitVec.add_assoc, BitVec.add_comm a b, BitVec.add_assoc]
+
+end IndexedProofs
+end LeanNative.CUDA

@@ -3787,19 +3787,16 @@ def doubleKernel : PTXKernel :=
       [ { ty := .u64, prefixName := "%rd", count := 13 }
       , { ty := .pred, prefixName := "%p", count := 1 }
       , { ty := .u32, prefixName := "%r", count := 2 }
-      , { ty := .u32, prefixName := "%idx", count := 1 } ]
+      , { ty := .u32, prefixName := "%idx", count := 3 } ]
   , body :=
       [ .instr none (.ldParam .u64 "%rd0" "in_ptr")
       , .instr none (.ldParam .u64 "%rd1" "out_ptr")
       , .instr none (.ldParam .u64 "%rd2" "n")
-      , .instr none (.mov .u32 "%idx0" (.sreg .ctaidX))
-      , .instr none (.cvt .none .u64 .u32 "%rd3" (.reg "%idx0"))
-      , .instr none (.mov .u32 "%idx0" (.sreg .ntidX))
-      , .instr none (.cvt .none .u64 .u32 "%rd4" (.reg "%idx0"))
+      , .instr none (.mov .u32 "%idx1" (.sreg .ctaidX))
+      , .instr none (.mov .u32 "%idx2" (.sreg .ntidX))
       , .instr none (.mov .u32 "%idx0" (.sreg .tidX))
       , .instr none (.cvt .none .u64 .u32 "%rd5" (.reg "%idx0"))
-      , .instr none (.mul .lo .u64 "%rd6" (.reg "%rd3") (.reg "%rd4"))
-      , .instr none (.add .none .u64 "%rd7" (.reg "%rd6") (.reg "%rd5"))
+      , .instr none (.mad .wide .u32 "%rd7" (.reg "%idx1") (.reg "%idx2") (.reg "%rd5"))
       , .instr none (.setp .lt .u64 "%p0" (.reg "%rd7") (.reg "%rd2"))
       , .instr (some mapLaneGuard) (.cvtaToGlobal .u64 "%rd8" (.reg "%rd0"))
       , .instr (some mapLaneGuard) (.mul .lo .u64 "%rd9" (.reg "%rd7") (.immU64 4#64))
@@ -3917,7 +3914,7 @@ theorem lowerMapKernel_noShared (name : String) (s : MapShape) (k : PTXKernel)
   refine ⟨hshared, ?_⟩
   rw [hbody, hasSharedOrSync_append, hasSharedOrSync_append, hasSharedOrSync_append,
     lowerLaneBody_noShared s.elem s.body st src hl]
-  simp [mapPrologue, mapLoadIn, mapStoreOut, hasSharedOrSync, isSharedOrSync]
+  simp [mapPrologue, mapIndexGuard, mapLoadIn, mapStoreOut, hasSharedOrSync, isSharedOrSync]
 
 /-! ### 5b. The emitted kernel in the repository PTX evaluator
 

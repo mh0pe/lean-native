@@ -13,14 +13,11 @@ serves every grid and block shape.
   ld.param.u64   %rd0, [in_ptr]        -- base of the input cell
   ld.param.u64   %rd1, [out_ptr]       -- base of the output cell
   ld.param.u64   %rd2, [n]             -- number of lanes that produce output
-  mov.u32        %idx0, %ctaid.x       -- special registers are .u32
-  cvt.u64.u32    %rd3, %idx0
-  mov.u32        %idx0, %ntid.x
-  cvt.u64.u32    %rd4, %idx0
+  mov.u32        %idx1, %ctaid.x
+  mov.u32        %idx2, %ntid.x
   mov.u32        %idx0, %tid.x
   cvt.u64.u32    %rd5, %idx0
-  mul.lo.u64     %rd6, %rd3, %rd4      -- ctaid.x * ntid.x
-  add.u64        %rd7, %rd6, %rd5      -- global lane index gtid
+  mad.wide.u32   %rd7, %idx1, %idx2, %rd5  -- full product plus widened tid
   setp.lt.u64    %p0, %rd7, %rd2       -- the `gtid < n` predicate
   @%p0 cvta.to.global.u64 %rd8, %rd0
   @%p0 mul.lo.u64 %rd9, %rd7, <eb>     -- byte offset of the lane's element
@@ -129,7 +126,7 @@ def mapCountParam : String := "n"
 /-- The `@%p0` lane predicate the lowered kernel applies to every access and body step. -/
 def mapLaneGuard : PTXPredGuard := { predReg := "%p0", negated := false }
 
-/-- The `.u32` scratch register the prologue reads each special register into. -/
+/-- The `.u32` scratch register for the within-block thread index. -/
 def mapIdxReg : String := "%idx0"
 
 /-- Lower one accepted `LNIR0` `letOp` to its PTX instruction. `none` for every operation
@@ -177,24 +174,23 @@ def lowerLaneBody (elem : ScalarTy) : Code → Option (List PTXStmt × VarId)
 
 /-! ### The kernel -/
 
-/-- The unpredicated prologue: read the three `.param`s and compute the `gtid < n` predicate.
-    The special registers `%ctaid.x` / `%ntid.x` / `%tid.x` are `.u32`, so each is read with
-    `mov.u32` into the scratch register `%idx0` and widened with `cvt.u64.u32`. The global lane
+/-- Compute the `gtid < n` predicate.
+    Only the addend is widened explicitly. The 32-bit multiplicands are zero-extended
+    by `mad.wide.u32`, so a grid may span more than 2^32 threads. The global lane
     index is `gtid = ctaid.x * ntid.x + tid.x` (`%rd7`), so on a multi-block launch each block
     addresses its own slice of `out` instead of `out[0..blockDim)`. -/
+def mapIndexGuard : List PTXStmt :=
+  [ .instr none (.mov .u32 "%idx1" (.sreg .ctaidX))
+  , .instr none (.mov .u32 "%idx2" (.sreg .ntidX))
+  , .instr none (.mov .u32 mapIdxReg (.sreg .tidX))
+  , .instr none (.cvt .none .u64 .u32 "%rd5" (.reg mapIdxReg))
+  , .instr none (.mad .wide .u32 "%rd7" (.reg "%idx1") (.reg "%idx2") (.reg "%rd5"))
+  , .instr none (.setp .lt .u64 mapLaneGuard.predReg (.reg "%rd7") (.reg "%rd2")) ]
+
 def mapPrologue : List PTXStmt :=
   [ .instr none (.ldParam .u64 "%rd0" mapInParam)
   , .instr none (.ldParam .u64 "%rd1" mapOutParam)
-  , .instr none (.ldParam .u64 "%rd2" mapCountParam)
-  , .instr none (.mov .u32 mapIdxReg (.sreg .ctaidX))
-  , .instr none (.cvt .none .u64 .u32 "%rd3" (.reg mapIdxReg))
-  , .instr none (.mov .u32 mapIdxReg (.sreg .ntidX))
-  , .instr none (.cvt .none .u64 .u32 "%rd4" (.reg mapIdxReg))
-  , .instr none (.mov .u32 mapIdxReg (.sreg .tidX))
-  , .instr none (.cvt .none .u64 .u32 "%rd5" (.reg mapIdxReg))
-  , .instr none (.mul .lo .u64 "%rd6" (.reg "%rd3") (.reg "%rd4"))
-  , .instr none (.add .none .u64 "%rd7" (.reg "%rd6") (.reg "%rd5"))
-  , .instr none (.setp .lt .u64 mapLaneGuard.predReg (.reg "%rd7") (.reg "%rd2")) ]
+  , .instr none (.ldParam .u64 "%rd2" mapCountParam) ] ++ mapIndexGuard
 
 /-- The predicated global load of `in[gtid]`. `%rd9` is the lane's byte offset; the store
     reuses it. -/
@@ -236,7 +232,7 @@ def lowerMapKernel (name : String) (s : MapShape) : Option PTXKernel :=
             [ { ty := .u64, prefixName := "%rd", count := 13 }
             , { ty := .pred, prefixName := "%p", count := 1 }
             , { ty := ty, prefixName := "%r", count := Nat.max (mapBodyVars s.body) (p.id + 1) }
-            , { ty := .u32, prefixName := "%idx", count := 1 } ]
+            , { ty := .u32, prefixName := "%idx", count := 3 } ]
           body := mapPrologue ++ mapLoadIn ty p.id ++ bodyStmts ++
             mapStoreOut ty src ++ [.instr none .ret] }
 
@@ -301,7 +297,7 @@ def hasSharedOrSync : List PTXStmt → Bool
     block then addresses `out[0..blockDim)` — the indexing the kernel had when the merge
     steward reviewed it. Only the `%rd7` instruction of `mapPrologue` is rewritten. -/
 def dropBlockOffset : List PTXStmt → List PTXStmt
-  | .instr none (.add .none .u64 "%rd7" (.reg "%rd6") (.reg "%rd5")) :: rest =>
+  | .instr none (.mad .wide .u32 "%rd7" (.reg "%idx1") (.reg "%idx2") (.reg "%rd5")) :: rest =>
       .instr none (.mov .u64 "%rd7" (.reg "%rd5")) :: rest
   | stmt :: rest => stmt :: dropBlockOffset rest
   | [] => []
