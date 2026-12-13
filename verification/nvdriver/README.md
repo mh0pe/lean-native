@@ -16,7 +16,17 @@ the output pointer, seed and count interface. The Colab tests loaded freshly
 assembled kernels through CUDA. They did not run nvdriver as the Linux driver,
 replace its embedded binary, or exercise its hardware submission path.
 
-## Scope of translation
+## Patched translators
+
+[Toolchain changes and replay instructions](toolchains/README.md) cover the
+Aeneas and Anneal patches tested against the same unmodified driver. Anneal
+now captures six selected entries directly from the original library root.
+Aeneas now exports the control lookup with a separately linked method table.
+The [additional proof](toolchains/Widen.lean) checks unsigned widening in
+Anneal's executable semantics. The joint theorem above still concerns only
+the oracle. Whole-driver translation remains incomplete.
+
+## Baseline translation and diagnostics with upstream tools
 
 | Input at the pinned revision | Checked result |
 |---|---|
@@ -32,7 +42,7 @@ Charon was given a higher recursion limit for the full core only, and block
 duplication was disabled. The 665,981,957-byte intermediate file can be
 regenerated with [core.sh](core.sh).
 
-The [full Aeneas attempt](diagnostics/aeneas-core.json) imported this same file
+The [unpatched full Aeneas attempt](diagnostics/aeneas-core.json) imported this same file
 on a 50 GiB Colab CPU host, then exited with code 2 before emitting any Lean
 files. The 2,199 ignored-body messages include failures on outer-loop jumps and
 early returns. They count diagnostics, not distinct source functions. Charon's
@@ -45,7 +55,7 @@ reported unsupported dynamic traits, lifetime constraints and internal errors.
 A full driver equivalence claim would require resolving these failures and
 validating the translations against their source semantics.
 
-Anneal checks crate-wide constant evaluation even for selected functions.
+Unpatched Anneal checks crate-wide constant evaluation even for selected functions.
 [Unmodified core diagnostics](diagnostics/anneal-core.json) identify two
 references to the static method table. A diagnostic experiment in a temporary
 copy using a separate constant advanced to an unsupported `type_name` intrinsic.
@@ -92,7 +102,7 @@ the tail guard. The joint theorem covers the active arithmetic slice with the
 predicate discharged. A general theorem for every kernel's memory effects,
 barrier scheduling, assembled machine code or the driver remains open.
 
-## Reproduce
+## Reproduce the baseline
 
 Use the fork root and these exact checkouts. Keep the external projects outside
 LeanNative. Its normal build does not depend on Aeneas or Anneal.

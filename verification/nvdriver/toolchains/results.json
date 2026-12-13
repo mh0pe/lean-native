@@ -1,0 +1,363 @@
+{
+  "revisions": {
+    "nvdriver": "c1121e078279c175d18726fef2dbaa60e727ce1a",
+    "aeneas": "b89ab1eb38812ae8d668fae9974bbb92ca3eb37f",
+    "aeneas/charon": "f981ec142c425fd41aa6b1087112af0cb55c9409",
+    "anneal": "1bbb58efb06178df3c90ba2d18126cbae2e75089"
+  },
+  "artifacts": {
+    "ControlLookup.lean.gz": {
+      "bytes": 19904,
+      "sha256": "f72e9749c474344630359455f07d48dd25e1ae4bbf71f7cef9476de79e3401f7"
+    },
+    "Extended.lean.gz": {
+      "bytes": 46253,
+      "sha256": "ddf3f7bd9bf9c93ebf0c3eff6642e2403e3dc7bbcf664b43fefba39a58098285"
+    },
+    "Widen.lean": {
+      "bytes": 2157,
+      "sha256": "c1c644c2f14c00fbb37cd90dd2f8019dc9589ef2baa9f4833bdcbcbecd7c980b"
+    },
+    "aeneas.patch": {
+      "bytes": 11726,
+      "sha256": "abed966feef4efaab34dc9c9676d3eff4681c2494ea8316b10658d8c0f3af609"
+    },
+    "anneal.patch": {
+      "bytes": 40943,
+      "sha256": "ff71c287bca07753f137dc1602b8804998350ddf845e06d795f30642c7ef5c26"
+    },
+    "check.sh": {
+      "bytes": 1301,
+      "sha256": "a3687d6b3708dcb2d088e8dedde992b84bdfc1c1fde6bcc21bc4e4d3ec06c675"
+    },
+    "check_capture.py": {
+      "bytes": 3484,
+      "sha256": "19e4f98e3b69784a8119f8dd49e8fb7bcfdd18dd20d94c7b7910f5b0dcfe55f2"
+    },
+    "model_lookup.py": {
+      "bytes": 2909,
+      "sha256": "fd14245a5e11ab91aad1fd30a9b001486241ab664ea0b2d21de0a871e251ad64"
+    },
+    "replay.sh": {
+      "bytes": 3491,
+      "sha256": "cfff295ce57fb26784891a9659956fece36ea138378999fcb6b67eab31b5a76c"
+    }
+  },
+  "uncompressed": {
+    "Extended.lean": {
+      "bytes": 2137934,
+      "sha256": "6caffd0eac64bfa513ae64b2ccb3c3d33ac75c689844e7c25aed3cc3f6226230"
+    },
+    "ControlLookup.lean": {
+      "bytes": 125988,
+      "sha256": "30d19791accc2927cce8576cb3f0910c9808b537a4414a4a0a7a202d975fc48a"
+    }
+  },
+  "aeneas": {
+    "shared_llbc_replay": [
+      {
+        "selection": "compute::gv100",
+        "llbc": {
+          "bytes": 1280581,
+          "sha256": "2bd31faf8d264845efbc66cf47d37d7c1745cad7934912aaeabf65a069b8c1ea"
+        },
+        "old": {
+          "exit": 1,
+          "ignored": 3
+        },
+        "new": {
+          "exit": 0,
+          "ignored": 0
+        },
+        "lean_sha256_identical_to_ordinary_upstream": {
+          "Gv100.lean": "3b9273d13b36e6fa013acda3d72f04aa3013222d334238c01b825bdeeb6402e5"
+        }
+      },
+      {
+        "selection": "channels",
+        "llbc": {
+          "bytes": 701359,
+          "sha256": "5e24ec811478f73cc937a7f987606f9dce5b374c2d57bbc81aad529b06e1cdea"
+        },
+        "old": {
+          "exit": 1,
+          "ignored": 1
+        },
+        "new": {
+          "exit": 0,
+          "ignored": 0
+        },
+        "lean_sha256_identical_to_ordinary_upstream": {
+          "Channels.lean": "592dacbf5f95eed05697684710d057d1ff3b699344f81a0357c140c09c70c917"
+        }
+      },
+      {
+        "selection": "controls::expand_policy",
+        "llbc": {
+          "bytes": 496297,
+          "sha256": "56db091be06cded7e9488272300c450b0bb8d15e3484957cc2217cf6ad46e54a"
+        },
+        "old": {
+          "exit": 1,
+          "ignored": 1
+        },
+        "new": {
+          "exit": 0,
+          "ignored": 0
+        },
+        "lean_sha256_identical_to_ordinary_upstream": {
+          "ExpandPolicy.lean": "a6be49ef656c8d56cc71b2dc2b1c4cbf4420f0970bcd34a2f9ef03f72dde9d38"
+        }
+      },
+      {
+        "selection": "note::translated",
+        "llbc": {
+          "bytes": 151649,
+          "sha256": "50bb93ab5240476f76898ed1bdf9aca3d28028743ab1d16b981bc31b483d03d2"
+        },
+        "old": {
+          "exit": 1,
+          "ignored": 1
+        },
+        "new": {
+          "exit": 0,
+          "ignored": 0
+        },
+        "lean_sha256_identical_to_ordinary_upstream": {
+          "Translated.lean": "16c65285d1c91f3bc07f7b43e2aa07e88beb19fdcbdafc7d202e813309a1bf50"
+        }
+      },
+      {
+        "selection": "mmu::fault_decode",
+        "llbc": {
+          "bytes": 1580390,
+          "sha256": "3b53943a6a2291896d4895fd5ea93384daa2e062853c64d9b8d332aad95d0cd9"
+        },
+        "old": {
+          "exit": 1,
+          "ignored": 2
+        },
+        "new": {
+          "exit": 0,
+          "ignored": 0
+        },
+        "lean_sha256_identical_to_ordinary_upstream": {
+          "FaultDecode.lean": "b15f6841c1879f07540b48c289236bdf8c3cb943955c2b5d2b4a47d3f3905fcf"
+        }
+      },
+      {
+        "selection": "controls",
+        "llbc": {
+          "bytes": 1520288,
+          "sha256": "e0a5f01cefc93ab4e481709d96c82f4c08b09c81162e326b0bb21ac2e95583ee"
+        },
+        "old": {
+          "exit": 2,
+          "ignored": 2
+        },
+        "new": {
+          "exit": 0,
+          "ignored": 0
+        }
+      },
+      {
+        "selection": "le",
+        "llbc": {
+          "bytes": 1064832,
+          "sha256": "abcce1877407602614d26272b651b1e2df0576542422f33b383c20eb488b320b"
+        },
+        "old": {
+          "exit": 1,
+          "ignored": 1
+        },
+        "new": {
+          "exit": 1,
+          "ignored": 0
+        }
+      }
+    ],
+    "lookup": {
+      "opaque": "crate::rmapi::control_table::METHODS",
+      "raw_export": {
+        "bytes": 9206,
+        "sha256": "abfcda2ab4f7ec1102c149d7ce5546d688d2cdc794ca4b81fb11a5b1c586264e"
+      },
+      "rows_linked": 2107
+    },
+    "colab_full_core": {
+      "input": {
+        "input_sha256": "a83559e65ec115b00e32936ad0b87e2dd5e627f45c6494b6ca6142d1022a1b81"
+      },
+      "metric": "literal substring counts in diagnostic logs, potentially overlapping, different stopping stages",
+      "upstream_log": {
+        "sha256": "b05ab34067916693fbeb1817490dc7a2c5c3df76deb21a28e39be005119e85ed",
+        "bytes": 15461498,
+        "messages": {
+          "Ignoring the body": 2199,
+          "Could not translate the function signature": 24063,
+          "Breaks to outer loops": 1937,
+          "Continue to outer loops": 230,
+          "Returns inside of nested loops": 0,
+          "Early returns inside of loops": 32,
+          "Could not translate the body": 0,
+          "Mixed declaration groups": 1,
+          "Fatal error: exception": 1
+        },
+        "exit": 2,
+        "emitted_lean_files": 0,
+        "stop": "uncaught CFailure"
+      },
+      "patched_log": {
+        "sha256": "e3d011bf52f7763799f7a68648a0d5e13eb9d10c76f745c505027b6dc79bbc70",
+        "bytes": 537955,
+        "messages": {
+          "Ignoring the body": 220,
+          "Could not translate the function signature": 97,
+          "Breaks to outer loops": 91,
+          "Continue to outer loops": 34,
+          "Returns inside of nested loops": 70,
+          "Early returns inside of loops": 25,
+          "Could not translate the body": 236,
+          "Mixed declaration groups": 3,
+          "Fatal error: exception": 0
+        },
+        "exit": 143,
+        "emitted_lean_files": 0,
+        "stop": "SIGTERM by operator during body translation on shared CPU host",
+        "rss_bytes_before_stop": 37598920704,
+        "elapsed_seconds": 1100.839,
+        "body_failures_are_incomplete": true,
+        "most_frequent_compiler_sites": [
+          [
+            "interp/Interp.ml, line 686",
+            236
+          ],
+          [
+            "PrePasses.ml, line 2574",
+            220
+          ],
+          [
+            "Translate.ml, line 390",
+            97
+          ],
+          [
+            "PrePasses.ml, line 670",
+            91
+          ],
+          [
+            "Translate.ml, line 298",
+            82
+          ],
+          [
+            "PrePasses.ml, line 680",
+            70
+          ],
+          [
+            "interp/InterpBorrows.ml, line 1213",
+            65
+          ],
+          [
+            "interp/InterpUtils.ml, line 159",
+            48
+          ],
+          [
+            "symbolic/SymbolicToPureTypes.ml, line 192",
+            47
+          ],
+          [
+            "llbc/RegionsHierarchy.ml, line 304",
+            46
+          ],
+          [
+            "symbolic/SymbolicToPure.ml, line 146",
+            45
+          ],
+          [
+            "llbc/TypesAnalysis.ml, line 1002",
+            41
+          ],
+          [
+            "Translate.ml, line 192",
+            39
+          ],
+          [
+            "PrePasses.ml, line 674",
+            34
+          ],
+          [
+            "symbolic/SymbolicToPureTypes.ml, line 392",
+            29
+          ]
+        ]
+      }
+    }
+  },
+  "anneal": {
+    "rust_selected_tests_passed": {
+      "capture_lib": 219,
+      "atomic_pointee_capture": 2,
+      "typed_capture": 279
+    },
+    "rust_selected_tests_failed": 0,
+    "source_files": 434,
+    "census_records": 83307,
+    "mir_profile_version": 2,
+    "roots": [
+      "channels::GpEntry::to_le_bytes",
+      "compute::gv100::field",
+      "compute::gv100::write_pushbuffer",
+      "compute::gv100::expected_output",
+      "rmapi::control_lookup::bucket",
+      "rmapi::control_lookup::index_by_id"
+    ],
+    "reachable_bodies": [
+      "rust-path-v1::channels::GpEntry::to_le_bytes",
+      "rust-path-v1::compute::gv100::field",
+      "rust-path-v1::compute::gv100::write_pushbuffer",
+      "rust-path-v1::compute::gv100::expected_output",
+      "rust-path-v1::rmapi::control_lookup::bucket",
+      "rust-path-v1::rmapi::control_lookup::index_by_id",
+      "rust-path-v1::channels::method_header"
+    ],
+    "unsupported_in_selection": [],
+    "method_table": {
+      "sha256": "c9811c7d8b03eb10d8c95c9cbcd499a394bf058d03e9237187bacbce8c8acca1",
+      "bytes": 50568,
+      "matches_in_mir": 2,
+      "matches_in_lean": 2
+    },
+    "single_root_capture_sha256": "f0b8e59f63d8583e0f479ca8bab5d7a851b367dde72ffa56914ee1631e9bc9e4",
+    "same_program_before_and_after_data_sharing": true,
+    "lean_bytes_before_data_sharing": 4200280
+  },
+  "colab_lean": {
+    "linked_lookup": {
+      "lean": "4.36.0",
+      "stack_kib": 65536,
+      "exit": 0
+    },
+    "extended_capture": {
+      "lean": "4.35.0",
+      "exit": 0
+    },
+    "patched_semantics_and_joint_proof": {
+      "lean": [
+        "4.35.0",
+        "4.36.0"
+      ],
+      "exit": 0
+    },
+    "checked_theorems": {
+      "Nvdriver.Widen.matches_cast": [
+        "propext",
+        "Quot.sound"
+      ],
+      "NvDriverProof.agreement": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "scope": "unsigned widening contract and single oracle arithmetic only. No whole-driver equivalence."
+  }
+}
