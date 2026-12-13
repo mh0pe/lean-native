@@ -1,0 +1,38 @@
+{
+  "expected_output.llbc": {
+    "sha256": "d65a3ae1b5d710e8f71662d4d3f95db0ae0c82b8389e5e0f7556266310adc31e",
+    "bytes": 142723,
+    "function_declarations": {
+      "external": 22,
+      "local": 1,
+      "Structured": 1
+    }
+  },
+  "bindings.llbc": {
+    "sha256": "09033b85a1de01e0997e7e2b2f064a9a9385a379d85e28068b45562900ecd172",
+    "bytes": 1282485,
+    "function_declarations": {
+      "external": 81,
+      "local": 23,
+      "Structured": 23
+    }
+  },
+  "NvAbi.llbc": {
+    "sha256": "227142cb6f997199ea6d6e4553c7fa1717576e13b6f39981d26551a584840941",
+    "bytes": 3986992,
+    "function_declarations": {
+      "external": 84,
+      "local": 125,
+      "Structured": 125
+    }
+  },
+  "NvCore.llbc": {
+    "sha256": "a83559e65ec115b00e32936ad0b87e2dd5e627f45c6494b6ca6142d1022a1b81",
+    "bytes": 665981957,
+    "function_declarations": {
+      "external": 909,
+      "local": 27906,
+      "Structured": 27906
+    }
+  }
+}

@@ -5,7 +5,7 @@ All launches use one-dimensional grids and blocks. The host must allocate aligne
 disjoint storage for all requested elements and initialize the reduction destination.
 The scalar index is the low word of a global index that stays wide through the guard. -/
 namespace LeanNative.CUDA
-open LeanNative.IR LeanNative.IR.LNIR0
+open LeanNative.IR LeanNative.IR.LNIR0 LeanNative.Semantics.Wave2Specs
 
 /-- The PTX 8.0 targets tested by this backend. -/
 inductive ComputeTarget where
@@ -170,8 +170,45 @@ def planIndexed (target : ComputeTarget) (name : String) (body : Code)
         alwaysI .ret ] }
     return { target := target.tag, kernels := [k] }
 
+/-- Apply the same launch specialization to an existing i32 or i64 map.
+Retain its u64 count and perform separate wide byte-address calculations.
+A grid which might wrap uses the general lowering unchanged. -/
+def planMap (target : ComputeTarget) (name : String) (s : MapShape)
+    (blocks threads : Nat) : Option PTXModule := do
+  guard (0 < blocks && blocks ≤ 2147483647 && 0 < threads && threads ≤ 1024)
+  let k ← lowerMapKernel name s
+  if !fitsIndex32 blocks threads then
+    return { target := target.tag, kernels := [k] }
+  let (steps, src) ← lowerLaneBody s.elem s.body
+  let code ← insideRange steps
+  let p ← s.params.head?
+  let ty := mapPTXType s.elem
+  let stride := imm (if s.elem == .i64 then 8 else 4)
+  let body := [
+    alwaysI (.mov .u32 "%idx1" (.sreg .ctaidX)),
+    alwaysI (.mov .u32 "%idx2" (.sreg .ntidX)),
+    alwaysI (.mov .u32 "%idx0" (.sreg .tidX)),
+    alwaysI (.ldParam .u64 "%rd2" mapCountParam),
+    alwaysI (.mad .lo .u32 "%idx0" (.reg "%idx1") (.reg "%idx2") (.reg "%idx0")),
+    alwaysI (.cvt .none .u64 .u32 "%rd7" (.reg "%idx0")),
+    alwaysI (.setp .ge .u64 "%p0" (.reg "%rd7") (.reg "%rd2")),
+    activeI .ret,
+    alwaysI (.ldParam .u64 "%rd0" mapInParam),
+    alwaysI (.ldParam .u64 "%rd1" mapOutParam),
+    alwaysI (.cvtaToGlobal .u64 "%rd8" (.reg "%rd0")),
+    alwaysI (.mad .wide .u32 "%rd10" (.reg "%idx0") stride (.reg "%rd8")),
+    alwaysI (.ldGlobal ty (laneReg p.id) (.regOffset "%rd10" 0))
+  ] ++ code ++ [
+    alwaysI (.cvtaToGlobal .u64 "%rd11" (.reg "%rd1")),
+    alwaysI (.mad .wide .u32 "%rd12" (.reg "%idx0") stride (.reg "%rd11")),
+    alwaysI (.stGlobal ty (.regOffset "%rd12" 0) (.reg (laneReg src))),
+    alwaysI .ret ]
+  return { target := target.tag, kernels := [{ k with body }] }
+
 def indexedFixtures : List (String × Option PTXModule) :=
-  [("native_hello", indexedModule .sm70 "native_hello" nvHelloBody),
+  [("map_double_bounded", planMap .sm70 "map_double" mapDoubleShape 32769 256),
+   ("map_allops_i64_bounded", planMap .sm70 "map_allops_i64" (mapAllOpsShape .i64) 2 64),
+   ("native_hello", indexedModule .sm70 "native_hello" nvHelloBody),
    ("native_hello_bounded", planIndexed .sm70 "native_hello" nvHelloBody 32769 256)] ++
   [32, 96, 256, 1024].map fun t => (s!"sum_u32_{t}", lowerSum .sm70 t)
 

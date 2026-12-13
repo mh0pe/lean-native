@@ -54,7 +54,7 @@ def check():
         size = n + 1024
         x = rng.integers(0, 1<<32, size, dtype=np.uint32)
         a = cp.asarray(x)
-        for key in ("old", "wide"):
+        for key in ("old", "wide", "map32"):
             y = cp.asarray(np.full(size, sentinel, dtype=np.uint32))
             launch(kernels[key],256,n,(a,y,np.uint64(n)))
             expected = np.full(size, sentinel, dtype=np.uint32)
@@ -62,6 +62,18 @@ def check():
             np.testing.assert_array_equal(y.get(),expected)
             cases += 1
         np.testing.assert_array_equal(a.get(),x)
+        x64 = rng.integers(0, 1<<64, size, dtype=np.uint64)
+        a64 = cp.asarray(x64)
+        t = x64 + x64
+        u = t - x64
+        expected64 = np.full(size, sentinel, dtype=np.uint64)
+        expected64[:n] = ((((u*t) & x64) | u) ^ t)[:n]
+        for key in ("map64_wide","map64_bounded"):
+            y64 = cp.asarray(np.full(size, sentinel, dtype=np.uint64))
+            launch(kernels[key],256,n,(a64,y64,np.uint64(n)))
+            np.testing.assert_array_equal(y64.get(), expected64)
+            np.testing.assert_array_equal(a64.get(), x64)
+            cases += 1
         for key in ("nvcc","llvm","indexed","bounded"):
             for seed in (0, 317735713, 3630928240, 0xffffffff):
                 y = cp.asarray(np.full(size, sentinel, dtype=np.uint32))
@@ -99,7 +111,7 @@ def time_group(n, keys):
         if key.isnumeric():
             expected = (5 * int(a.sum(dtype=cp.uint64))) % (1 << 32)
             np.testing.assert_array_equal(z.get(), [expected])
-        elif key in ("old", "wide"):
+        elif key in ("old", "wide", "map32"):
             np.testing.assert_array_equal(y.get(), (a + a).get())
         else:
             expected = np.uint32(317735713) ^ (np.arange(n, dtype=np.uint32) * np.uint32(0x9e3779b9))
@@ -132,6 +144,9 @@ randomizer = random.Random(1213)
 sentinel = 0xaaaaaaaa
 kernels = { "old": compile_kernel("old",here/"reference/map_double.ptx","map_double"),
             "wide": compile_kernel("wide",opt.ptx/"map_double.ptx","map_double"),
+            "map32": compile_kernel("map32",opt.ptx/"map_double_bounded.ptx","map_double"),
+            "map64_wide": compile_kernel("map64_wide",opt.ptx/"map_allops_i64.ptx","map_allops_i64"),
+            "map64_bounded": compile_kernel("map64_bounded",opt.ptx/"map_allops_i64_bounded.ptx","map_allops_i64"),
             "nvcc": compile_kernel("nvcc",here/"reference/native_hello.cu","native_hello"),
             "llvm": compile_kernel("llvm",opt.ptx/"llvm.ptx","native_hello"),
             "bounded": compile_kernel("bounded",opt.ptx/"native_hello_bounded.ptx","native_hello"),
@@ -142,7 +157,7 @@ report["cases"]=check()
 report["before_timing"]=gpu()
 for n in (1048576,8388621):
     report["results"][n] = {}
-    for group in (["old","wide"],["nvcc","llvm","indexed","bounded"],list(map(str,widths))):
+    for group in (["old","wide","map32"],["nvcc","llvm","indexed","bounded"],list(map(str,widths))):
         report["results"][n].update(time_group(n,group))
 report["after"]=gpu()
 opt.report.write_text(json.dumps(report,indent=2)+"\n")

@@ -176,5 +176,91 @@ theorem bounded_hello_witness :
       return [0,4,8,12].map fun x => out.loadBits x 4) = helloWitness := by
   decide +kernel
 
+
+/-- The last warp uses one partial sum per real warp. Each unused lane
+    contributes zero. A tail element is represented by zero in f itself. -/
+def partials (f : Nat → BitVec 32) (warps w : Nat) : BitVec 32 :=
+  if w < warps then butterfly (fun j => f (w*32+j)) warpDistances.reverse 0 else 0
+
+theorem total_succ (f : Nat → BitVec 32) (n : Nat) :
+    total f (List.range (n+1)) = total f (List.range n) + f n := by
+  rw [List.range_succ, total_append]
+  simp [total]
+
+theorem sum_rows (f : Nat → BitVec 32) (w n : Nat) :
+    total f (List.range (w*32+n)) =
+      total f (List.range (w*32)) + total (fun i => f (w*32+i)) (List.range n) := by
+  induction n with
+  | zero => simp [total]
+  | succ n ih =>
+    rw [← Nat.add_assoc, total_succ, ih, total_succ _ n, BitVec.add_assoc]
+
+theorem sum_partials (f : Nat → BitVec 32) (warps n : Nat) :
+    total (partials f warps) (List.range n) =
+      total f (List.range (min n warps * 32)) := by
+  induction n with
+  | zero => simp [total]
+  | succ n ih =>
+    rw [total_succ, ih, partials]
+    split
+    · next h =>
+      rw [Nat.min_eq_left (by omega : n ≤ warps), Nat.min_eq_left h, Nat.succ_mul,
+        sum_rows, warp_sum]
+    · next h =>
+      rw [Nat.min_eq_right (by omega : warps ≤ n),
+        Nat.min_eq_right (by omega : warps ≤ n+1)]
+      simp
+
+theorem block_sum (f : Nat → BitVec 32) (warps : Nat) (h : warps ≤ 32) :
+    butterfly (partials f warps) warpDistances.reverse 0 =
+      total f (List.range (warps*32)) := by
+  rw [warp_sum, sum_partials, Nat.min_eq_right h]
+
+theorem atomic_permutation (f : Nat → BitVec 32) {xs ys : List Nat}
+    (h : List.Perm xs ys) : total f xs = total f ys := by
+  induction h with
+  | nil => rfl
+  | cons x _ ih => exact congrArg (fun v => f x + v) ih
+  | swap a b xs =>
+    change f b + (f a + total f xs) = f a + (f b + total f xs)
+    rw [← BitVec.add_assoc, BitVec.add_comm (f b) (f a), BitVec.add_assoc]
+  | trans _ _ ih jh => exact ih.trans jh
+
+theorem map_padded_fallback :
+    planMap .sm70 "d" mapDoubleShape 4194305 1024 =
+    lowerMapModule "d" mapDoubleShape := by rfl
+
+theorem map_bounded_witness :
+    (do
+      let m ← planMap .sm70 "d" mapDoubleShape 2 2
+      let k ← m.kernels.head?
+      let .ok out := evalPTXKernel 100 k ⟨2,1,1⟩ ⟨2,1,1⟩
+        ⟨Array.replicate 32 0xaa⟩ ⟨[("in_ptr", 0#64), ("out_ptr", 16#64), ("n", 3#64)]⟩
+        | none
+      return [16,20,24,28].map fun x => out.loadBits x 4) =
+      some [some 0x55555554#64, some 0x55555554#64, some 0x55555554#64,
+        some 0xaaaaaaaa#64] := by decide +kernel
+
+def boundedSteps : List PTXStmt :=
+  match planIndexed .sm89 "x" nvHelloBody 2 2 with
+  | some { kernels := [k], .. } => k.body.take 5
+  | _ => []
+
+/-- Read the low index from the actual prefix of the specialized kernel. -/
+theorem bounded_index_exec (c : PTXCTAState) (t : Dim3) (n : BitVec 64) :
+    runSlice {c with paramMem := ⟨[("n",n)]⟩} {tid := t} "%r0" boundedSteps =
+    .ok ((coord c.ctaId.x * coord c.blockDim.x + coord t.x) &&& 0xffffffff#64) := by
+  change PTXOutcome.ok ((((coord c.ctaId.x &&& 0xffffffff#64) *
+      (coord c.blockDim.x &&& 0xffffffff#64)) &&& 0xffffffff#64) +
+      (coord t.x &&& 0xffffffff#64) &&& 0xffffffff#64) = _
+  have low (x y : BitVec 64) : ((x &&& 0xffffffff#64) + y) &&& 0xffffffff#64 =
+      (x + y) &&& 0xffffffff#64 := by
+    have mask (z : BitVec 64) : z &&& 0xffffffff#64 = (z.setWidth 32).setWidth 64 :=
+      (BitVec.and_setWidth_allOnes 32 32 z).trans (by apply BitVec.eq_of_toNat_eq; simp; omega)
+    rw [mask, mask, mask, BitVec.setWidth_add _ _ (by decide), BitVec.setWidth_add x y (by decide)]
+    simp
+  simp only [coord, BitVec.and_assoc]
+  simp [low]
+
 end IndexedProofs
 end LeanNative.CUDA
