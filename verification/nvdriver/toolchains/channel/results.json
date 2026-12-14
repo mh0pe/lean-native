@@ -1,0 +1,109 @@
+{
+  "versions": {
+    "nvdriver": "c1121e078279c175d18726fef2dbaa60e727ce1a",
+    "anneal": "1bbb58efb06178df3c90ba2d18126cbae2e75089",
+    "rust": "nightly-2026-05-31",
+    "lean": "4.36.0",
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "artifacts_relative_to_toolchains": {
+    "anneal.patch": {
+      "bytes": 52329,
+      "sha256": "60525ec786279972eb77c804887ca92a0ee5d5aa327d0ebb26a291317049cc61"
+    },
+    "channel/Channel.lean.gz": {
+      "bytes": 52264,
+      "sha256": "6e0ce501d4ba56485c45932d659cce70b66f7df8252bed0263a5ae537c56b24b"
+    },
+    "channel/OkOr.lean": {
+      "bytes": 2582,
+      "sha256": "798199763c90d742445d266e7e9d6ef35491a8d1922f7801be67a3a3d691515d"
+    },
+    "channel/ChannelChecks.lean": {
+      "bytes": 2541,
+      "sha256": "bece689e79dd6322957aa0e086114f53163a439ffd0ea37fa6ca27e36227acaa"
+    },
+    "channel/cases.rs": {
+      "bytes": 2072,
+      "sha256": "b4e53fa360ca713a2109ba50ff1561ce446797acc33627cd3e17e6e81a625b8e"
+    }
+  },
+  "regenerated_lean_by_root_count": {
+    "1": {
+      "bytes": 4498,
+      "sha256": "f0b8e59f63d8583e0f479ca8bab5d7a851b367dde72ffa56914ee1631e9bc9e4"
+    },
+    "6": {
+      "bytes": 2137934,
+      "sha256": "6caffd0eac64bfa513ae64b2ccb3c3d33ac75c689844e7c25aed3cc3f6226230"
+    },
+    "13": {
+      "bytes": 2293078,
+      "sha256": "56e53500ed8f8d44961b75f963c9f9597ec0c8684311d24c6909c0ef270e961b"
+    }
+  },
+  "channel_capture": {
+    "source_files": 434,
+    "census_records": 83307,
+    "selected": [
+      "le::idx::u16",
+      "le::idx::u32",
+      "le::idx::u64",
+      "le::idx::put_u16",
+      "le::idx::put_u32",
+      "le::idx::put_u64",
+      "channels::GpEntry::encode",
+      "channels::GpEntry::to_le_bytes",
+      "compute::gv100::field",
+      "compute::gv100::write_pushbuffer",
+      "compute::gv100::expected_output",
+      "rmapi::control_lookup::bucket",
+      "rmapi::control_lookup::index_by_id"
+    ],
+    "reachable_body_block_counts": {
+      "rust-path-v1::le::idx::u16": 5,
+      "rust-path-v1::le::idx::u32": 9,
+      "rust-path-v1::le::idx::u64": 17,
+      "rust-path-v1::le::idx::put_u16": 7,
+      "rust-path-v1::le::idx::put_u32": 13,
+      "rust-path-v1::le::idx::put_u64": 9,
+      "rust-path-v1::channels::GpEntry::encode": 54,
+      "rust-path-v1::channels::GpEntry::to_le_bytes": 2,
+      "rust-path-v1::compute::gv100::field": 22,
+      "rust-path-v1::compute::gv100::write_pushbuffer": 45,
+      "rust-path-v1::compute::gv100::expected_output": 2,
+      "rust-path-v1::rmapi::control_lookup::bucket": 6,
+      "rust-path-v1::rmapi::control_lookup::index_by_id": 21,
+      "rust-path-v1::channels::method_header": 25
+    },
+    "unsupported": []
+  },
+  "lean_kernel_checks": {
+    "contract_theorems": [
+      "invalid_eager_error",
+      "eager_result"
+    ],
+    "concrete_entry_6_rust_comparisons": [
+      "unaligned",
+      "unaligned_size",
+      "empty",
+      "too_long",
+      "wraps",
+      "crosses_window",
+      "bad_base",
+      "wrong_segment",
+      "crosses_segment",
+      "turing",
+      "maxwell",
+      "max_count",
+      "last_word",
+      "hopper",
+      "last_address"
+    ],
+    "axioms": [
+      "propext"
+    ],
+    "single_root_oracle_rechecked": true
+  },
+  "scope": "Local CPU. Selected roots only. No universal encoder equivalence or end-to-end driver claim."
+}

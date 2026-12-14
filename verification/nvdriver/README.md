@@ -20,9 +20,10 @@ replace its embedded binary, or exercise its hardware submission path.
 
 [Toolchain changes and replay instructions](toolchains/README.md) cover the
 Aeneas and Anneal patches tested against the same unmodified driver. Anneal
-now captures six selected entries directly from the original library root.
+now captures [13 selected entries](toolchains/channel/README.md) directly from the original library root.
 Aeneas now exports the control lookup with a separately linked method table.
-The [additional proof](toolchains/Widen.lean) checks unsigned widening in
+Additional proofs check [unsigned widening](toolchains/Widen.lean) and
+[eager Option conversion](toolchains/channel/OkOr.lean) in
 Anneal's executable semantics. The joint theorem above still concerns only
 the oracle. Whole-driver translation remains incomplete.
 

@@ -89,3 +89,7 @@ python3 "$v/toolchains/model_lookup.py" "$nv/src/nvidia/src/rmapi/control_table.
 gzip -dc "$v/toolchains/ControlLookup.lean.gz" | cmp - "$out/ControlLookup.lean"
 bash "$v/core.sh" "$nv" "$out/extended" anneal-extended
 python3 "$v/toolchains/check_capture.py" "$nv" "$out/extended/whole-mir"
+
+bash "$v/core.sh" "$nv" "$out/channel" anneal-channel
+python3 "$v/toolchains/check_capture.py" "$nv" "$out/channel/whole-mir" --channel
+bash "$v/toolchains/channel/cases.sh" "$nv" | cmp - "$v/toolchains/channel/ChannelChecks.lean"

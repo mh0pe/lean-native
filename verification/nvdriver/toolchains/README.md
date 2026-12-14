@@ -2,8 +2,8 @@
 
 These are experimental downstream patches against the [pinned upstream
 commits](../README.md#reproduce-the-baseline). They leave the nvdriver source
-unchanged. [Results and hashes](results.json) identify the exact test inputs
-and outcomes. Neither tool has completed a translation of the entire driver.
+unchanged. [First-run results and hashes](results.json) describe the patches at
+[2511e2f](https://github.com/mh0pe/lean-native/tree/2511e2f95784a6b7ecddea0939a31337018ed081/verification/nvdriver/toolchains). Neither tool has completed a translation of the entire driver.
 
 ## Aeneas
 
@@ -109,12 +109,20 @@ compares both table references in MIR and Lean with all 50,568 source bytes
 and compares the oracle body to its single-entry version. The separate
 single-entry capture matches the original joint proof input byte for byte.
 
-The selected Rust suites passed 219 library tests, 2 atomic pointee tests
+In the first run, the selected Rust suites passed 219 library tests, 2 atomic pointee tests
 and 279 typed-capture tests. The patched Lean semantics and the existing
 [agreement proof](../Agreement.lean) also passed on Colab. That proof still
 covers the single-entry oracle and active PTX arithmetic. The seven-body
-program has been typechecked. Other functions, including
-`channels::GpEntry::encode` using `Option::ok_or`, remain unsupported.
+program has been typechecked.
+
+### Channel encoding
+
+The [expanded selection](channel/README.md) captures 13 roots and 14 bodies,
+including `channels::GpEntry::encode`. The [new theorem](channel/OkOr.lean)
+proves the executable semantics of the admitted `Option::ok_or` contract.
+[Concrete executions](channel/ChannelChecks.lean) compare the encoder's
+captured MIR with Rust. Remaining obstacles include mutable slice iterators,
+`Option::map` and `and_then` with a mutable borrowing closure.
 
 ## Replay
 

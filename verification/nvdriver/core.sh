@@ -4,7 +4,7 @@
 set -euo pipefail
 nv=$(realpath "${1:?nvdriver checkout}")
 out=$(realpath -m "${2:?work directory}")
-mode=${3:?charon, aeneas, anneal or anneal-extended}
+mode=${3:?charon, aeneas, anneal anneal-extended or anneal-channel}
 test "$(git -C "$nv" rev-parse HEAD)" = c1121e078279c175d18726fef2dbaa60e727ce1a
 git -C "$nv" diff --quiet HEAD -- src
 if [[ $mode = charon ]]; then
@@ -37,7 +37,7 @@ case "$mode" in
     ulimit -s 65536
     aeneas -no-progress-bar -backend lean -split-files -dest full NvCore.llbc
     ;;
-  anneal|anneal-extended)
+  anneal|anneal-extended|anneal-channel)
     export RUSTUP_TOOLCHAIN=nightly-2026-05-31
     sysroot=$(rustc --print sysroot)
     export LD_LIBRARY_PATH="$sysroot/lib:${LD_LIBRARY_PATH:-}"
@@ -48,10 +48,15 @@ case "$mode" in
     while IFS= read -r -d '' f; do files+=(--source-file "$f"); done \
       < <(find "$src" -type f \( -name '*.rs' -o -name '*.bin' \) -print0 | sort -z)
     selection=(--select compute::gv100::expected_output)
-    if [[ "$mode" = anneal-extended ]]; then
+    if [[ $mode = anneal-extended || $mode = anneal-channel ]]; then
       selection+=(--select compute::gv100::write_pushbuffer
         --select rmapi::control_lookup::bucket --select channels::GpEntry::to_le_bytes
         --select compute::gv100::field --select rmapi::control_lookup::index_by_id)
+    fi
+    if [[ $mode = anneal-channel ]]; then
+      selection+=(--select channels::GpEntry::encode
+        --select le::idx::u16 --select le::idx::u32 --select le::idx::u64
+        --select le::idx::put_u16 --select le::idx::put_u32 --select le::idx::put_u64)
     fi
     anneal-rustc-capture capture --sysroot "$sysroot" --target x86_64-unknown-linux-gnu \
       --panic abort --overflow-checks --crate-name nv_rs_core --source-root "$src" \

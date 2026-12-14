@@ -8,9 +8,13 @@ import struct
 import sys
 
 HERE = Path(__file__).resolve().parent
-nv, directory = map(Path, sys.argv[1:])
+nv, directory = map(Path, sys.argv[1:3])
+if sys.argv[3:] not in ([], ["--channel"]):
+    raise SystemExit("usage: check_capture.py NVDRIVER MIR_DIR [--channel]")
+channel = bool(sys.argv[3:])
+artifact = "channel/Channel.lean.gz" if channel else "Extended.lean.gz"
 text = (directory / "Captured.lean").read_bytes()
-if text != gzip.decompress((HERE / "Extended.lean.gz").read_bytes()):
+if text != gzip.decompress((HERE / artifact).read_bytes()):
     raise ValueError("capture differs from the pinned Lean artifact")
 text = text.decode()
 capture = json.loads((directory / "capture.json").read_bytes())
@@ -19,7 +23,12 @@ roots = [
     "compute::gv100::write_pushbuffer", "compute::gv100::expected_output",
     "rmapi::control_lookup::bucket", "rmapi::control_lookup::index_by_id",
 ]
-if [(x["path"], x["body_index"]) for x in capture["selected"]] != list(zip(roots, range(6))):
+if channel:
+    roots = ["le::idx::" + prefix + word for prefix in ("", "put_")
+             for word in ("u16", "u32", "u64")] + ["channels::GpEntry::encode"] + roots
+    if text.count("CoreCallOp.optionOkOr ") != 1:
+        raise ValueError("expected exactly one checked ok_or")
+if [(x["path"], x["body_index"]) for x in capture["selected"]] != list(zip(roots, range(len(roots)))):
     raise ValueError("unexpected roots")
 if capture["unsupported"] or len(capture["source_files"]) != 434:
     raise ValueError("unexpected coverage")
@@ -67,8 +76,9 @@ uses = re.findall(r"ConstLit\.rodataRef (rodata_\d+) 2 0 none", text)
 if [defs[x] for x in uses] != [raw, raw]:
     raise ValueError("Lean table bytes differ")
 small = (HERE.parent / "anneal/Captured.lean").read_text()
+idx = roots.index("compute::gv100::expected_output")
 if small.split("def body_0 :")[1].split("def program")[0].strip() != (
-        text.split("def body_3 :")[1].split("def body_4")[0].strip()):
+        text.split(f"def body_{idx} :")[1].split(f"def body_{idx + 1}")[0].strip()):
     raise ValueError("the oracle body changed")
-print(f"Six roots, seven bodies, {len(defs)} read-only definitions, two matched {len(raw)}-byte tables.")
+print(f"{len(roots)} roots, {len(program['bodies'])} bodies, {len(defs)} read-only definitions, two matched {len(raw)}-byte tables.")
 print("Table SHA-256", hashlib.sha256(raw).hexdigest())

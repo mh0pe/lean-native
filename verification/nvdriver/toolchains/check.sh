@@ -23,6 +23,8 @@ cp "$d/Widen.lean" "$w/"
 cd "$w"
 printf 'name = "NvMir"\n[[lean_lib]]\nname = "Trusted"\n[[lean_lib]]\nname = "Anneal"\n' >lakefile.toml
 if [[ -n ${LEAN435_BIN:-} ]]; then export PATH="$LEAN435_BIN:$PATH"; fi
-lake build Trusted.MirSemantics Trusted.Concurrency Anneal.MirSymExec.V2.Soundness.CoreCalls
+lake build Anneal.MirWp Trusted.MirSemantics Trusted.Concurrency Anneal.MirSymExec.V2.Soundness.CoreCalls
 lake env lean -o Extended.olean Extended.lean
 lake env lean Widen.lean
+
+bash "$d/channel/check.sh"
