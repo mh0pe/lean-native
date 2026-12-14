@@ -1,0 +1,273 @@
+{
+  "based_on": "2511e2f95784a6b7ecddea0939a31337018ed081",
+  "revisions": {
+    "nvdriver": "c1121e078279c175d18726fef2dbaa60e727ce1a",
+    "aeneas": "b89ab1eb38812ae8d668fae9974bbb92ca3eb37f",
+    "aeneas/charon": "f981ec142c425fd41aa6b1087112af0cb55c9409",
+    "anneal": "1bbb58efb06178df3c90ba2d18126cbae2e75089"
+  },
+  "run": "Local x86-64 Linux, OCaml 5.3.0, Lean 4.36.0. Charon used --no-code-duplication with the raised recursion limit. Prior includes the same reporting flag.",
+  "sha256": {
+    "aeneas.patch": "d2d5a13732aa7c771d7f7d8660f3ab0dc50da6a7b8f71b2c0ecc849947c059fd",
+    "anneal.patch": "60525ec786279972eb77c804887ca92a0ee5d5aa327d0ebb26a291317049cc61",
+    "readers/Get.lean": "26465a014588c8e83fa1888a7d0cb4ac9f7720a9ccdab6b4b827af0bad8ae328",
+    "readers/GetChecked.lean": "e8d07e05d05c2bb6192bd723c349c3084b34143bd145077238b5d872c322e4f8",
+    "readers/native.rs": "afe0d2257f8b12c340064017a65eb690918ef6dd4e3711fbf1d91ae95e3500cd",
+    "loops/src/lib.rs": "dc1d310563f7b1a1e650667778d18682a2bcdfa44e9db9e70985b8291076df6a"
+  },
+  "interpretation": "Exit is the Aeneas process status. Ignored, signature and body count diagnostic messages. A zero exit does not certify Lean elaboration. Selections overlap.",
+  "selections": {
+    "nested_exits (synthetic, without check_routes)": {
+      "llbc_sha256": "f343110767a0df6c961f2453499344c935fc22c5b2be42b39bec39bf39b2054d",
+      "prior": {
+        "exit": 1,
+        "ignored": 2,
+        "signature": 1,
+        "body": 0
+      },
+      "current": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "lean_sha256": {
+        "Flow.lean": "c07a01f643da68132cf572cfa64d99a641fa91396b13e35d816dd1e9a4bba29c"
+      }
+    },
+    "le::get": {
+      "llbc_sha256": "f2ee26618f05c0d753648ed09f3a60b69c070c3ab239feb7ef04f2b1fa2bf591",
+      "prior": {
+        "exit": 1,
+        "ignored": 0,
+        "signature": 3,
+        "body": 0
+      },
+      "current": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "lean_sha256": {
+        "Get.lean": "26465a014588c8e83fa1888a7d0cb4ac9f7720a9ccdab6b4b827af0bad8ae328"
+      }
+    },
+    "le": {
+      "llbc_sha256": "54e2fdbe4e10f65492cabf6a258e6f04ba864c84790e2bc27186f514964fedd0",
+      "prior": {
+        "exit": 1,
+        "ignored": 0,
+        "signature": 3,
+        "body": 1
+      },
+      "current": {
+        "exit": 1,
+        "ignored": 0,
+        "signature": 0,
+        "body": 1
+      }
+    },
+    "le::set": {
+      "llbc_sha256": "e09285495a8dd7bf0bca077f5cba9c93d82aeef0c7418132c3d96561bde8341a",
+      "prior": {
+        "exit": 1,
+        "ignored": 0,
+        "signature": 0,
+        "body": 1
+      },
+      "current": {
+        "exit": 1,
+        "ignored": 0,
+        "signature": 0,
+        "body": 1
+      }
+    },
+    "le::idx": {
+      "llbc_sha256": "6ea9ec5d46308de6a27bf6c73bae00ffa81cc04b5a9b4c49b6bbbccc41142503",
+      "prior": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "current": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "lean_sha256": {
+        "Idx.lean": "0473ca8c6fe40621e0e84b0295c299eb971ab94a46b5ec0296fb89f80c88e67e"
+      },
+      "byte_equal_to_prior": true
+    },
+    "channels": {
+      "llbc_sha256": "79edf013e270349b5becb12a2604efe3880aed81a0f9cd7ac125ba2b9c6350f0",
+      "prior": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "current": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "lean_sha256": {
+        "Channels.lean": "592dacbf5f95eed05697684710d057d1ff3b699344f81a0357c140c09c70c917"
+      },
+      "byte_equal_to_prior": true
+    },
+    "compute::gv100": {
+      "llbc_sha256": "dc71c8258fef92c294b8e16c967a71e4a989e4186918ae3c102d501ceedd98d5",
+      "prior": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "current": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "lean_sha256": {
+        "Gv100.lean": "3b9273d13b36e6fa013acda3d72f04aa3013222d334238c01b825bdeeb6402e5"
+      },
+      "byte_equal_to_prior": true
+    },
+    "controls": {
+      "llbc_sha256": "39270e77bed7ae51f09a7a69dae23894c3771fa7d87bd04048da29e97f12a7d1",
+      "prior": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "current": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "lean_sha256": {
+        "Controls.lean": "286ab69d77e31220d1b3d77aa6b528ed2ee2bc1b8f137467fbf43d537cdee1f6"
+      },
+      "byte_equal_to_prior": true
+    },
+    "note::translated": {
+      "llbc_sha256": "91aaa8ac087db6fdbcbbac258026fd8bced966eec58213bf3abfbf5935cc3402",
+      "prior": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "current": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "lean_sha256": {
+        "Translated.lean": "16c65285d1c91f3bc07f7b43e2aa07e88beb19fdcbdafc7d202e813309a1bf50"
+      },
+      "byte_equal_to_prior": true
+    },
+    "controls::expand_policy": {
+      "llbc_sha256": "0849ed83706c7a19c30984a291da0105883907aa0e8e13c7f73333ace2a82ba1",
+      "prior": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "current": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "lean_sha256": {
+        "ExpandPolicy.lean": "a6be49ef656c8d56cc71b2dc2b1c4cbf4420f0970bcd34a2f9ef03f72dde9d38"
+      },
+      "byte_equal_to_prior": true
+    },
+    "mmu::fault_decode": {
+      "llbc_sha256": "bebcd240dbbff6e7addec6961a7235abbc237d978755f97628a67a06788ae00c",
+      "prior": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "current": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "lean_sha256": {
+        "FaultDecode.lean": "b15f6841c1879f07540b48c289236bdf8c3cb943955c2b5d2b4a47d3f3905fcf"
+      },
+      "byte_equal_to_prior": true
+    },
+    "rmapi::control_lookup (opaque METHODS)": {
+      "llbc_sha256": "301aa847a27773dfca27a9e7cce183244c1a0476b3825f4eab19981945056ad1",
+      "prior": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "current": {
+        "exit": 0,
+        "ignored": 0,
+        "signature": 0,
+        "body": 0
+      },
+      "lean_sha256": {
+        "ControlLookup.lean": "2db566b519835a88470bc14b1d523d84375adead9807737f0fb42e5e45d6b870"
+      },
+      "byte_equal_to_prior": true
+    }
+  },
+  "preprocessing_gpu_base_post_load": {
+    "sha256": "1aa2cbaefa6cfda1c955395147f7469a4220440118747137b65f47cbc27fa067",
+    "prior": "LLBC preprocessing only: structured=60->57 errors=0->3 other=80->80",
+    "current": "LLBC preprocessing only: structured=60->60 errors=0->0 other=80->80"
+  },
+  "loop_unit": {
+    "native_and_concrete_assertions": 9,
+    "negative_control_rejected": true,
+    "postcard_structured_bodies": {
+      "before_passes": 6,
+      "prior_after": 4,
+      "current_after": 6
+    }
+  },
+  "reader_model": {
+    "theorems": [
+      "checked_u16",
+      "checked_u32",
+      "checked_u64"
+    ],
+    "axioms": [
+      "propext",
+      "Quot.sound"
+    ],
+    "rust_results_checked": 198,
+    "raw_external_declarations": 7
+  },
+  "anneal": {
+    "library_passed": 219,
+    "atomic_pointee_passed": 2,
+    "typed_capture_passed": 280,
+    "failures": 0,
+    "channel_record": "channel/results.json"
+  }
+}

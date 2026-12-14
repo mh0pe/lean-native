@@ -14,6 +14,8 @@ gzip -dc "$d/ControlLookup.lean.gz" >"$w/ControlLookup.lean"
 gzip -dc "$d/Extended.lean.gz" >"$w/Extended.lean"
 (
   if [[ -n ${LEAN436_BIN:-} ]]; then export PATH="$LEAN436_BIN:$PATH"; fi
+  python3 "$d/readers/check.py"
+  lean "$d/readers/GetChecked.lean"
   cd "$ae/backends/lean"
   lake build Aeneas
   lake env lean -s 65536 "$w/ControlLookup.lean"

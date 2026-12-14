@@ -21,7 +21,9 @@ replace its embedded binary, or exercise its hardware submission path.
 [Toolchain changes and replay instructions](toolchains/README.md) cover the
 Aeneas and Anneal patches tested against the same unmodified driver. Anneal
 now captures [13 selected entries](toolchains/channel/README.md) directly from the original library root.
-Aeneas now exports the control lookup with a separately linked method table.
+Aeneas exports the control lookup with a separately linked method table and
+the [checked little-endian readers](toolchains/readers/GetChecked.lean).
+The reader proofs use explicit models for external operations.
 Additional proofs check [unsigned widening](toolchains/Widen.lean) and
 [eager Option conversion](toolchains/channel/OkOr.lean) in
 Anneal's executable semantics. The joint theorem above still concerns only

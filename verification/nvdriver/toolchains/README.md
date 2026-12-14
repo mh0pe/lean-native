@@ -21,7 +21,64 @@ leftover markers. Effect analysis continues with later declarations after a
 mixed group. A failed method translation preserves the error while allowing
 independent methods to run.
 
-### Regression cases
+### Current changes
+
+[The new run](update.json) compares the current patch with the first patch
+at 2511e2f on matching LLBC inputs. All figures in this section are local
+x86-64 CPU results. Later tables marked first run describe earlier tests.
+
+**Function items.** When a Rust function is passed as a value to a
+fallible Fn trait, the translator now builds a lambda returning `ok`
+for a pure function. The lambda binds the declared arguments, so returning
+a function does not add an argument. Calls already in the result type keep
+their effect. Unsupported backward effects still fail. The printer groups
+function-valued inputs to preserve their arity in Lean.
+
+The three failed signatures in `le::get` now export. The [raw file](readers/Get.lean)
+still has seven external declarations. [The standalone proof](readers/GetChecked.lean)
+supplies models for those declarations and for imported operations. It uses
+lists for slices, length-indexed lists for arrays, naturals for offsets,
+and unsigned machine words for values. The [comparison](readers/check.py)
+pins the export and checks that only three usize literal suffixes change
+in the four local definitions. Lean 4.36.0 proves that each of the three
+readers returns the decoded word exactly when the complete field fits,
+and `none` otherwise. The three theorems depend on `propext` and
+`Quot.sound`. The [native harness](readers/native.sh) checks 198 Rust results
+from prefixes of a fixed ten-byte buffer. Some offsets repeat. These proofs
+assume the external models and the correctness of the translation.
+
+The enclosing `le` selection still fails on the mutable borrowing closure
+in `le::set::array`. The output of a failing run is excluded from proof inputs.
+
+**Control flow.** Nonlocal breaks, continues and returns are routed through
+the intervening loops from the inside out. A single destination with no
+normal exit needs no flag. For multiple destinations each extra flag starts
+false and is set only immediately before leaving that loop. An additional
+private variable carries integer and boolean return values through joins
+where another path leaves the return slot uninitialized. Its default cannot
+be selected by the return arm. The pass skips malformed jumps and inline
+assembly. A join between a mutable loan and a partially moved value now asks
+the borrow checker to end the loan before retrying.
+
+The concrete interpreter used to evaluate the operand of an assertion twice
+and evaluate inequality as equality. [The regression](loops/check.sh)
+checks nine outcomes in native Rust and Aeneas, then deliberately changes
+an expected result and requires the interpreter to reject it. The same
+fixture also covers passing a pure function to `Option::map`.
+
+In `gpu::base_post_load`, preprocessing now preserves 60 of 60 structured
+bodies. The previous patch preserved 57. The first two later failures in
+`remove_p2p_caps` and `set_p2p_caps` involve uninitialized values during
+symbolic execution. No proof uses this partial translation.
+
+**Measurement.** The new `-prepasses-only` flag accepts JSON or Postcard
+LLBC, reports structured, error and other body counts and stops before
+borrow checking. Errors give a failing exit status. The command writes
+no Lean files. With the patched Charon and Aeneas binaries available, use
+`bash "$t/preprocess.sh" "$nv" "$work/measurement" "$work/aeneas"` for the
+default library. Only this diagnostic accepts the Postcard suffix.
+
+### First-run regression cases
 
 These seven selections overlap. Each row uses identical LLBC for its two
 translator runs. The last column compares against a separate extraction
@@ -53,7 +110,7 @@ Lean 4.36.0 checked [the resulting file](ControlLookup.lean.gz) with a
 The table adapter and standard library model are trusted inputs. This check
 does not establish lookup correctness or equivalence to the MIR program.
 
-### Whole default core on Colab
+### First whole default core run on Colab
 
 Both runs read the same 665,981,957-byte Charon file. Counts are message
 occurrences. Several can refer to one function and some are cascading errors.
@@ -123,6 +180,11 @@ proves the executable semantics of the admitted `Option::ok_or` contract.
 [Concrete executions](channel/ChannelChecks.lean) compare the encoder's
 captured MIR with Rust. Remaining obstacles include mutable slice iterators,
 `Option::map` and `and_then` with a mutable borrowing closure.
+
+The local update passed 219 library tests, two atomic pointee tests and
+280 typed-capture tests. It rechecked the single-root oracle theorem,
+its 132 examples, both extended captures and [15 native encoder
+comparisons](channel/results.json). No CUDA timing changed in this update.
 
 ## Replay
 

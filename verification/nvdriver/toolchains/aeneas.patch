@@ -1,5 +1,75 @@
+diff --git a/src/Main.ml b/src/Main.ml
+index 3ec9bc92..4f16cff0 100644
+--- a/src/Main.ml
++++ b/src/Main.ml
+@@ -69,6 +69,7 @@ let () =
+
+   (* Print the imported llbc *)
+   let print_llbc = ref false in
++  let prepasses_only = ref false in
+
+   let set_max_heartbeats = ref false in
+   let set_max_recdepth = ref false in
+@@ -144,6 +145,8 @@ let () =
+       ( "-emit-json",
+         Arg.Set emit_json,
+         " Emit a translation.json file alongside the Lean files (Lean only)" );
++      ( "-prepasses-only", Arg.Set prepasses_only,
++        " Diagnose LLBC preprocessing only (no borrow checking or extraction)" );
+       ("-print-llbc", Arg.Set print_llbc, " Print the imported LLBC");
+       ( "-abort-on-error",
+         Arg.Set fail_hard,
+@@ -563,7 +566,8 @@ let () =
+     match !filenames with
+     | [ f ] ->
+         (* TODO: update the extension *)
+-        if not (Filename.check_suffix f ".llbc") then (
++        if not (Filename.check_suffix f ".llbc" ||
++                (!prepasses_only && Filename.check_suffix f ".llbc.postcard")) then (
+           print_string ("Unrecognized file extension: " ^ f ^ "\n");
+           fail true)
+         else if not (Sys.file_exists f) then (
+@@ -581,7 +585,12 @@ let () =
+   in
+
+   (* Load the module *)
+-  match crate_of_json_file filename with
++  let load =
++    if !prepasses_only && Filename.check_suffix filename ".llbc.postcard"
++    then Charon.OfPostcard.crate_of_postcard_file
++    else crate_of_json_file
++  in
++  match load filename with
+   | Error s ->
+       log#error "error: %s\n" s;
+       exit 1
+@@ -752,7 +761,24 @@ let () =
+         ());
+
+       (* Apply the pre-passes *)
++      let counts (c : crate) =
++        FunDeclId.Map.fold
++          (fun _ (f : fun_decl) (n, e, opaque) ->
++            match f.body with
++            | StructuredBody _ -> (n + 1, e, opaque)
++            | ErrorBody _ -> (n, e + 1, opaque)
++            | _ -> (n, e, opaque + 1))
++          c.fun_decls (0, 0, 0)
++      in
++      let before = if !prepasses_only then counts m else (0, 0, 0) in
+       let m = Aeneas.PrePasses.apply_passes m in
++      if !prepasses_only then (
++        let n, e, other = before in
++        let n', e', other' = counts m in
++        Printf.printf
++          "LLBC preprocessing only: structured=%d->%d errors=%d->%d other=%d->%d\n%!"
++          n n' e e' other other';
++        exit (if e <> 0 || e' <> 0 || !Errors.error_list <> [] then 1 else 0));
+
+       (* Test the unit functions with the concrete interpreter *)
+       if !test_unit_functions then Test.test_unit_functions m;
 diff --git a/src/PrePasses.ml b/src/PrePasses.ml
-index 4bbc0b3..f98c718 100644
+index 4bbc0b33..3fd048e7 100644
 --- a/src/PrePasses.ml
 +++ b/src/PrePasses.ml
 @@ -1284,12 +1284,14 @@ let refresh_statement_ids (_ : crate) (f : fun_decl) : fun_decl =
@@ -7,7 +77,7 @@ index 4bbc0b3..f98c718 100644
      | StructuredBody body ->
          let _, gen_id = StatementId.fresh_stateful_generator () in
 +        let _, gen_block = BlockId.fresh_stateful_generator () in
- 
+
          (* Visit the rvalue *)
          let visitor =
            object
@@ -16,11 +86,11 @@ index 4bbc0b3..f98c718 100644
 +            method! visit_block_id _ _ = gen_block ()
            end
          in
- 
-@@ -2404,6 +2406,133 @@ let fix_anon_const_initializers (crate : crate) (f : fun_decl) : fun_decl =
+
+@@ -2404,6 +2406,315 @@ let fix_anon_const_initializers (crate : crate) (f : fun_decl) : fun_decl =
      }
    else f
- 
+
 +(** Under Charon's [--no-code-duplication], a forward join is represented
 +    by a loop without a back edge. This occurs on unwind edges as well as
 +    ordinary branches. Reconstruct its continuation before [update_loops].
@@ -148,19 +218,202 @@ index 4bbc0b3..f98c718 100644
 +      with Keep -> f)
 +  | _ -> f
 +
++(** Route a nonlocal exit through the intervening loops. Work inside out.
++    A loop with a single exit kind needs no extra state. Otherwise initialize
++    one private bool per nonlocal destination on entry. Only a path that also
++    leaves that loop can set it, so at most one is true at the dispatch. The
++    loop's ordinary break simply falls through. A continue to the same loop
++    never touches these locals. Do not move any user computation across a jump. *)
++let route_loop_exits (_ : crate) (f : fun_decl) : fun_decl =
++  let exception Skip in
++  match f.body with
++  | StructuredBody body -> (
++      let needs = ref false in
++      let check =
++        object
++          inherit [_] iter_statement as super
++          method! visit_Loop d b = super#visit_Loop (d + 1) b
++          method! visit_Break d i =
++            if i < 0 || i >= d then raise Skip;
++            if i > 0 then needs := true
++          method! visit_Continue d i =
++            if i < 0 || i >= d then raise Skip;
++            if i > 0 then needs := true
++          method! visit_Return d = if d > 1 then needs := true
++          method! visit_statement d st =
++            match st.kind with
++            | InlineAsm _ -> raise Skip
++            | _ -> super#visit_statement d st
++          method! visit_block d b =
++            (* A return with an ordinary break and no terminal suffix
++               cannot use the existing continuation-copying optimization. *)
++            let rec scan terminal = function
++              | [] -> ()
++              | (st : statement) :: rest ->
++                  (match st.kind with
++                  | Loop loop when not terminal ->
++                      let exits =
++                        object
++                          inherit [_] iter_statement
++                          method! visit_Loop _ _ = ()
++                          method! visit_Return _ = needs := true
++                        end
++                      in
++                      exits#visit_block () loop
++                  | _ -> ());
++                  let terminal =
++                    terminal ||
++                    match st.kind with
++                    | Return | Panic _ | UnwindTerminate _ | UndefinedBehavior -> true
++                    | _ -> false
++                  in
++                  scan terminal rest
++            in
++            scan false (List.rev b.statements);
++            super#visit_block d b
++        end
++      in
++      try
++        check#visit_block 0 body.body;
++        if not !needs then raise Skip;
++        let extra = ref [] in
++        let _, gen = LocalId.mk_stateful_generator_starting_at_id
++            (LocalId.of_int (List.length body.locals.locals)) in
++        let ty = TScalar TBool in
++        let fresh span ty : place =
++          let index = gen () in
++          let l = { index; local_ty = ty; name = None; span; is_mutable = true;
++                    borrowck_constraints = []; drop_flag_for = None } in
++          extra := l :: !extra;
++          { kind = PlaceLocal index; ty }
++        in
++        let value b : constant_expr = { kind = CBool b; ty } in
++        let stmt span kind : statement =
++          { span; kind; statement_id = StatementId.zero; comments_before = [] }
++        in
++        let set span p b =
++          stmt span (Assign (p, Use (Constant (value b), NoRetag)))
++        in
++        let dispatch span p actions =
++          let data = { scrutinee = SwitchValue (Read p);
++                       branches = [ (value true, BranchId.of_int 0) ];
++                       fallback = Some (BranchId.of_int 1) } in
++          let block statements = { span; block_id = BlockId.zero; statements } in
++          stmt span (Switch (data, [block actions; block []]))
++        in
++        let route (st : statement) (loop : block) =
++          let normal = ref false and dests = ref [] in
++          let outgoing = function
++            | Break 0 -> normal := true; None
++            | Break i -> Some (Break (i - 1))
++            | Continue i when i > 0 -> Some (Continue (i - 1))
++            | Return -> Some Return
++            | _ -> None
++          in
++          let collect =
++            object
++              inherit [_] iter_statement as super
++              method! visit_Loop _ _ = ()
++              method! visit_statement () st =
++                (match outgoing st.kind with
++                | Some k when not (List.mem k !dests) -> dests := k :: !dests
++                | _ -> ());
++                super#visit_statement () st
++            end
++          in
++          collect#visit_block () loop;
++          let single = not !normal && List.length !dests = 1 in
++          let flags =
++            if single then [] else List.map (fun k -> (k, fresh st.span ty)) !dests
++          in
++          (* At a join, the return slot is uninitialized on normal
++             breaks. A fresh scalar carries a real value on every edge.
++             The default is private and can never be returned: the true
++             arm always overwrites it from the source return slot. *)
++          let init, save, restore =
++            if not (List.mem_assoc Return flags) then ([], [], [])
++            else
++              let ret = List.hd body.locals.locals in
++              let zero =
++                match ret.local_ty with
++                | TScalar (TInteger (Signed it)) ->
++                    Some (CInteger (SignedInteger (it, Z.zero)))
++                | TScalar (TInteger (Unsigned it)) ->
++                    Some (CInteger (UnsignedInteger (it, Z.zero)))
++                | TScalar TBool -> Some (CBool false)
++                | _ -> None
++              in
++              match zero with
++              | None -> ([], [], [])
++              | Some kind ->
++                  let ty = ret.local_ty in
++                  let tmp = fresh st.span ty in
++                  let dst : place = { kind = PlaceLocal ret.index; ty } in
++                  let put p v = [stmt st.span (Assign (p, Use (v, NoRetag)))] in
++                  (put tmp (Constant { kind; ty }), put tmp (Read dst),
++                   put dst (Read tmp))
++          in
++          let rewrite =
++            object (self)
++              inherit [_] map_statement
++              method! visit_Loop _ b = Loop b
++              method! visit_block () b =
++                let lower (x : statement) =
++                  match outgoing x.kind with
++                  | None -> [ self#visit_statement () x ]
++                  | Some k ->
++                      let jump = { x with kind = Break 0 } in
++                      if single then [ jump ]
++                      else
++                        (if k = Return then save else [])
++                        @ [ set x.span (List.assoc k flags) true; jump ]
++                in
++                { b with statements = List.concat_map lower b.statements }
++            end
++          in
++          if !dests = [] then [ st ]
++          else
++            let loop = { st with kind = Loop (rewrite#visit_block () loop) } in
++            if single then [ loop; stmt st.span (List.hd !dests) ]
++            else
++              let arm (k, p) =
++                let actions = (if k = Return then restore else []) @ [stmt st.span k] in
++                dispatch st.span p actions
++              in
++              init @ List.map (fun (_, p) -> set st.span p false) flags
++              @ [ loop ] @ List.map arm flags
++        in
++        let visit =
++          object (self)
++            inherit [_] map_statement
++            method! visit_block () b =
++              let lower x =
++                let x = self#visit_statement () x in
++                match x.kind with Loop inner -> route x inner | _ -> [x]
++              in
++              { b with statements = List.concat_map lower b.statements }
++          end
++        in
++        let code = visit#visit_block () body.body in
++        let locals = { body.locals with locals = body.locals.locals @ List.rev !extra } in
++        { f with body = StructuredBody { body with body = code; locals } }
++      with Skip -> f)
++  | _ -> f
++
  let apply_passes (crate : crate) : crate =
    (* Passes that apply to the whole crate *)
    let crate = update_array_default crate in
-@@ -2416,6 +2545,7 @@ let apply_passes (crate : crate) : crate =
+@@ -2416,6 +2727,8 @@ let apply_passes (crate : crate) : crate =
        ("fix_anon_const_initializers", fix_anon_const_initializers);
        ("erase_body_regions", erase_body_regions);
        ("remove_unreachable", remove_unreachable);
 +      ("flatten_forward_joins", flatten_forward_joins);
++      ("route_loop_exits", route_loop_exits);
        ("update_loop", update_loops);
        ("remove_useless_joins", remove_useless_joins);
        ( "remove_shallow_borrows_storage_live_dead",
 diff --git a/src/Translate.ml b/src/Translate.ml
-index 52e846b..24c1515 100644
+index 52e846ba..24c15150 100644
 --- a/src/Translate.ml
 +++ b/src/Translate.ml
 @@ -412,9 +412,16 @@ let translate_crate_to_pure (crate : crate) (marked_ids : marked_ids) :
@@ -182,8 +435,49 @@ index 52e846b..24c1515 100644
            (TraitMethodId.Map.to_list methods)
        in
        let entries =
+diff --git a/src/extract/Extract.ml b/src/extract/Extract.ml
+index 018541a6..9512b5aa 100644
+--- a/src/extract/Extract.ml
++++ b/src/extract/Extract.ml
+@@ -1825,7 +1825,9 @@ let extract_fun_parameters (space : bool ref) (ctx : extraction_ctx)
+ let extract_fun_input_parameters_types (span : span) (ctx : extraction_ctx)
+     (fmt : F.formatter) (inputs : ty list) : unit =
+   let extract_param (ty : ty) : unit =
+-    let inside = false in
++    (* A function-valued argument is a single argument, not a list of
++       parameters of the surrounding opaque declaration. *)
++    let inside = match ty with TArrow _ -> true | _ -> false in
+     extract_ty span ctx fmt TypeDeclId.TreeSet.empty ~inside ty;
+     F.pp_print_space fmt ();
+     extract_arrow fmt ();
+diff --git a/src/extract/ExtractTypes.ml b/src/extract/ExtractTypes.ml
+index b4a90513..5ef1cd70 100644
+--- a/src/extract/ExtractTypes.ml
++++ b/src/extract/ExtractTypes.ml
+@@ -463,7 +463,7 @@ let rec extract_ty (span : Meta.span) (ctx : extraction_ctx) (fmt : F.formatter)
+   | TLiteral lty -> extract_literal_type ctx fmt lty
+   | TArrow (arg_ty, ret_ty) ->
+       if inside then F.pp_print_string fmt "(";
+-      extract_rec ~inside:false arg_ty;
++      extract_rec ~inside:(match arg_ty with TArrow _ -> true | _ -> false) arg_ty;
+       F.pp_print_space fmt ();
+       extract_arrow fmt ();
+       F.pp_print_space fmt ();
+diff --git a/src/interp/InterpExpressions.ml b/src/interp/InterpExpressions.ml
+index eaa86e67..edbe8318 100644
+--- a/src/interp/InterpExpressions.ml
++++ b/src/interp/InterpExpressions.ml
+@@ -1030,7 +1030,7 @@ let eval_binary_op_concrete_compute (span : Meta.span) (binop : binop)
+       "The arguments given to the binop don't have the same type";
+     (* Equality/inequality check is primitive only for a subset of types *)
+     [%cassert] span (ty_is_copyable v1.ty) "Type is not primitively copyable";
+-    let b = v1 = v2 in
++    let b = if binop = Eq then v1 = v2 else v1 <> v2 in
+     Ok { value = VLiteral (VBool b); ty = TScalar TBool })
+   else
+     (* For the non-equality operations, the input values are necessarily scalars,
 diff --git a/src/interp/InterpMatchCtxs.ml b/src/interp/InterpMatchCtxs.ml
-index 8f208ef..3c124f2 100644
+index 8f208ef9..69a17f54 100644
 --- a/src/interp/InterpMatchCtxs.ml
 +++ b/src/interp/InterpMatchCtxs.ml
 @@ -415,9 +415,13 @@ module MakeMatcher (M : PrimMatcher) : Matcher = struct
@@ -203,12 +497,25 @@ index 8f208ef..3c124f2 100644
        end
      | VSymbolic sv0, VSymbolic sv1 ->
          [%cassert_recover] M.recover M.span
+@@ -1588,6 +1592,12 @@ module MakeJoinMatcher (S : MatchJoinState) : PrimMatcher = struct
+   let match_mut_loan_with_other (_match_rec : tvalue_matcher) (ctx0 : eval_ctx)
+       (ctx1 : eval_ctx) ~(loan_is_left : bool) (ty : ety) (lid : loan_id)
+       (other : tvalue) : tvalue =
++    (* A partially moved value cannot be converted to an abstraction
++       input. Request normal loan termination on the opposite side,
++       which checks the outstanding borrow before retrying the join. *)
++    if tvalue_has_bottom (if loan_is_left then ctx1 else ctx0) other then
++      raise (ValueMatchFailure
++        (if loan_is_left then LoanInLeft lid else LoanInRight lid));
+     (* Sanity checks *)
+     [%cassert_recover] S.recover span
+       (not (ety_has_nested_borrows (Some span) ctx0.type_ctx.type_infos ty))
 diff --git a/src/interp/InterpReduceCollapse.ml b/src/interp/InterpReduceCollapse.ml
-index ae81fd2..86af437 100644
+index ae81fd2a..86af4379 100644
 --- a/src/interp/InterpReduceCollapse.ml
 +++ b/src/interp/InterpReduceCollapse.ml
 @@ -1099,7 +1099,7 @@ let eval_ctx_has_markers (ctx : eval_ctx) : bool =
- 
+
      At the end of the second step, all markers should have been removed from the
      resulting environment. *)
 -let collapse_ctx_aux config (span : Meta.span)
@@ -219,14 +526,14 @@ index ae81fd2..86af437 100644
 @@ -1147,8 +1147,10 @@ let collapse_ctx_aux config (span : Meta.span)
      "ctx after reduce, collapse and eliminate_ended_markers:\n"
      ^ eval_ctx_to_string ctx];
- 
+
 -  (* Sanity check: there are no markers remaining *)
 -  [%sanity_check] span (not (eval_ctx_has_markers ctx));
 +  (* Never use a context with leftover markers. An optional branch join
 +     can be abandoned: the interpreter then evaluates each path separately.
 +     Mandatory fixed-point joins must still fail. *)
 +  [%sanity_check_recover] recoverable span (not (eval_ctx_has_markers ctx));
- 
+
    (* One last cleanup *)
    let ctx, _ =
 @@ -1379,7 +1381,8 @@ let collapse_ctx config (span : Meta.span)
@@ -238,9 +545,52 @@ index ae81fd2..86af437 100644
 +      shared_borrows_seq
        fresh_abs_kind merge_funs ctx
    with ValueMatchFailure _ -> [%internal_error] span
- 
+
+diff --git a/src/interp/InterpStatements.ml b/src/interp/InterpStatements.ml
+index ccbec4a0..eb085214 100644
+--- a/src/interp/InterpStatements.ml
++++ b/src/interp/InterpStatements.ml
+@@ -120,25 +120,6 @@ let assign_to_place (config : config) (span : Meta.span) (rv : tvalue)
+   (* Return *)
+   (ctx, cc)
+
+-(** Evaluate an assertion, when the scrutinee is not symbolic *)
+-let eval_assertion_concrete (config : config) (span : Meta.span)
+-    (assertion : assertion) : st_cm_fun =
+- fun ctx ->
+-  (* There won't be any symbolic expansions: fully evaluate the operand *)
+-  let v, ctx, eval_op = eval_operand config span assertion.cond ctx in
+-  let st =
+-    match v.value with
+-    | VLiteral (VBool b) ->
+-        (* Branch *)
+-        if b = assertion.expected then Unit else Panic
+-    | _ ->
+-        [%craise] span
+-          ("Expected a boolean, got: "
+-          ^ tvalue_to_string ~span:(Some span) ctx v)
+-  in
+-  (* Compose and apply *)
+-  ((ctx, st), eval_op)
+-
+ (** Evaluates an assertion.
+
+     In the case the boolean under scrutinee is symbolic, we synthesize a call to
+@@ -158,9 +139,9 @@ let eval_assertion (config : config) (span : Meta.span) (assertion : assertion)
+      * even if we are in symbolic mode. Note that this case should be
+      * extremely rare... *)
+     match v.value with
+-    | VLiteral (VBool _) ->
+-        (* Delegate to the concrete evaluation function *)
+-        eval_assertion_concrete config span assertion ctx
++    | VLiteral (VBool b) ->
++        (* eval_operand above may already have moved the condition. *)
++        ((ctx, if b = assertion.expected then Unit else Panic), fun e -> e)
+     | VSymbolic sv ->
+         [%sanity_check] span (config.mode = SymbolicMode);
+         [%sanity_check] span (sv.sv_ty = TScalar TBool);
 diff --git a/src/llbc/FunsAnalysis.ml b/src/llbc/FunsAnalysis.ml
-index 850d964..bc2695c 100644
+index 850d9643..bc2695c4 100644
 --- a/src/llbc/FunsAnalysis.ml
 +++ b/src/llbc/FunsAnalysis.ml
 @@ -295,7 +295,7 @@ let analyze_module (m : crate) (funs_map : fun_decl FunDeclId.Map.t) :
@@ -263,5 +613,106 @@ index 850d964..bc2695c 100644
 +           References to missing declarations still fail in [visit_fid]. *)
 +        analyze_decl_groups rest
    in
- 
+
    analyze_decl_groups (Option.get m.declarations);
+diff --git a/src/symbolic/SymbolicToPureExpressions.ml b/src/symbolic/SymbolicToPureExpressions.ml
+index 677fc95d..ed0af38c 100644
+--- a/src/symbolic/SymbolicToPureExpressions.ml
++++ b/src/symbolic/SymbolicToPureExpressions.ml
+@@ -1642,29 +1642,26 @@ and translate_intro_symbolic (ectx : C.eval_ctx) (p : S.mplace option)
+         let generics = ctx_translate_fwd_generic_args ctx generics in
+         let func = Fun (FromLlbc (id, None)) in
+         let qualif = Qualif { id = FunOrOp func; generics } in
+-        let ty =
++        let sg =
+           match kind with
+           | T.Fun _ ->
+-              let sg =
+-                [%unwrap_with_span] ctx.span
+-                  (lookup_fn_ptr_sig ctx kind)
+-                  "Internal error, please file an issue"
+-              in
+-              (* Check that the function lives in the expected effect - otherwise we
+-                 have to lift it *)
+-              [%cassert] ctx.span sg.sg.fwd_info.effect_info.can_fail
+-                "Unimplemented";
+-              [%cassert] ctx.span
+-                (RegionGroupId.Map.for_all
+-                   (fun _ (e : fun_effect_info) -> not e.can_fail)
+-                   sg.sg.back_effect_info)
+-                "Unimplemented";
+-              (* Substitute *)
+-              let subst = make_subst_from_generics sg.sg.generics generics in
+-              ty_substitute subst sg.ty
++              [%unwrap_with_span] ctx.span
++                (lookup_fn_ptr_sig ctx kind)
++                "Could not find function item signature"
+           | T.TraitMethod _ -> [%craise] ctx.span "Unimplemented"
+         in
+-        ({ e = qualif; ty }, false)
++        let inputs, output, lift =
++          fn_item_signature (Some ctx.span) sg.sg generics
++        in
++        let fn : texpr = { e = qualif; ty = mk_arrows inputs output } in
++        if not lift then (fn, false)
++        else
++          let _, vars = fresh_vars (List.map (fun ty -> (None, ty)) inputs) ctx in
++          let args = List.map mk_texpr_from_fvar vars in
++          let call = [%add_loc] mk_apps ctx.span fn args in
++          let body = mk_result_ok_texpr ctx.span call in
++          let places = List.map (fun _ -> None) vars in
++          (mk_closed_lambdas_from_fvars ctx.span vars places body, false)
+   in
+
+   (* Make the let-binding *)
+diff --git a/src/symbolic/SymbolicToPureTypes.ml b/src/symbolic/SymbolicToPureTypes.ml
+index 8324d967..5d22b2ae 100644
+--- a/src/symbolic/SymbolicToPureTypes.ml
++++ b/src/symbolic/SymbolicToPureTypes.ml
+@@ -5,6 +5,24 @@ open FunsAnalysis
+ open TypesAnalysis
+ open SymbolicToPureCore
+
++(** Function items used through Fn* expose a fallible result. Lift the
++    declared output only. An arrow-valued return is not another parameter,
++    and a Rust Result is still a value inside the outer execution result. *)
++let fn_item_signature span (sg : fun_sig) generics =
++  [%cassert_opt_span] span
++    (RegionGroupId.Map.for_all
++       (fun _ (e : fun_effect_info) -> not e.can_fail)
++       sg.back_effect_info)
++    "Function items with fallible backward functions are unsupported";
++  let lift = not sg.fwd_info.effect_info.can_fail in
++  [%cassert_opt_span] span
++    ((not lift) || RegionGroupId.Map.is_empty sg.back_effect_info)
++    "Lifting a function item with backward effects is unsupported";
++  let subst = make_subst_from_generics sg.generics generics in
++  let inputs = List.map (ty_substitute subst) sg.inputs in
++  let output = ty_substitute subst sg.output in
++  (inputs, output, lift)
++
+ (** The local logger *)
+ let log = Logging.symbolic_to_pure_types_log
+
+@@ -405,19 +423,8 @@ let rec translate_fwd_ty (span : Meta.span option) (decls_ctx : C.decls_ctx)
+               "Could not lookup a function declaration"
+           in
+           let sigs = translate_fun_sigs_from_decl decls_ctx fdecl in
+-          let sg = sigs.sg in
+-          (* Check that the function lives in the expected effect - otherwise we
+-                 have to lift it *)
+-          [%cassert_opt_span] span sg.fwd_info.effect_info.can_fail
+-            "Unimplemented";
+-          [%cassert_opt_span] span
+-            (RegionGroupId.Map.for_all
+-               (fun _ (e : fun_effect_info) -> not e.can_fail)
+-               sg.back_effect_info)
+-            "Unimplemented";
+-          (* Substitute *)
+-          let subst = make_subst_from_generics sg.generics generics in
+-          ty_substitute subst sigs.ty
++          let inputs, output, lift = fn_item_signature span sigs.sg generics in
++          mk_arrows inputs (if lift then mk_result_ty output else output)
+       | T.TraitMethod _ -> [%craise_opt_span] span "Unimplemented")
+   | TFnPtr _ -> [%craise_opt_span] span "Arrow types are not supported yet"
+   | TDynTrait { binder } ->

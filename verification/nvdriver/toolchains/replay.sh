@@ -56,7 +56,11 @@ for module in compute::gv100 channels controls::expand_policy note::translated m
     le)
       # Record the known failure. Do not count partial Lean as a translation.
       test "$after" = 1
-      grep -q 'Unimplemented' "$out/shared/new/$key.log"
+      grep -q 'set as non-endable' "$out/shared/new/$key.log"
+      if grep -q 'Could not translate the function signature' "$out/shared/new/$key.log"; then
+        echo 'le signature regression' >&2
+        exit 1
+      fi
       ;;
     controls)
       test "$after" = 0
@@ -71,6 +75,23 @@ for module in compute::gv100 channels controls::expand_policy note::translated m
   esac
   printf '%s old=%s new=%s\n' "$module" "$before" "$after"
 done
+
+# Exercise the higher-order readers separately from the failing writer.
+extract le::get shared --no-code-duplication
+translate "$new" shared get new
+python3 "$v/toolchains/readers/check.py" "$out/shared/new/get/Get.lean"
+(
+  if [[ -n ${LEAN436_BIN:-} ]]; then export PATH="$LEAN436_BIN:$PATH"; fi
+  cd "$v/toolchains/readers"
+  bash native.sh "$nv"
+)
+bash "$v/toolchains/loops/check.sh" "$new"
+
+# The translation still has borrow-analysis failures after preprocessing.
+extract gpu::base_post_load shared --no-code-duplication
+"$new" -backend lean -prepasses-only -no-progress-bar \
+  "$out/shared/base_post_load.llbc" >"$out/shared/prepasses.log" 2>&1
+grep -Fq 'structured=60->60 errors=0->0 other=80->80' "$out/shared/prepasses.log"
 
 # Isolate the fixed point over the slots array from the cost of translating
 # all 2,107 initializers. The table is an external dependency of this check.
