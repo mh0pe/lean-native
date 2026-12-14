@@ -1,0 +1,60 @@
+--- a/src/PrePasses.ml
++++ b/src/PrePasses.ml
+@@ -2533,7 +2533,7 @@
+       with Keep -> f)
+   | _ -> f
+
+-let apply_passes (crate : crate) : crate =
++let prepare_body_passes (crate : crate) =
+   (* Passes that apply to the whole crate *)
+   let crate = update_array_default crate in
+   let crate = anon_consts_to_calls crate in
+@@ -2578,20 +2578,39 @@
+       in
+       { f with body = ErrorBody { span = f.item_meta.span; msg } }
+   in
++  let process (f : fun_decl) =
++    [%ltrace
++      let env = Print.crate_to_fmt_env crate in
++      "Before applying the prepasses:\n"
++      ^ Print.fun_decl_to_string env "" " " f];
++    List.fold_left
++      (fun f (name, pass) -> apply_function_pass name pass f)
++      f function_passes
++  in
++  (crate, process)
++
++(** Measure the actual body passes without retaining a second copy of
++    every transformed body. Stop before declaration-wide rewrites. *)
++let diagnose_body_passes (crate : crate) =
++  let crate, process = prepare_body_passes crate in
++  let count (f : fun_decl) (n, e, other) =
++    match f.body with
++    | StructuredBody _ -> (n + 1, e, other)
++    | ErrorBody _ -> (n, e + 1, other)
++    | _ -> (n, e, other + 1)
++  in
++  FunDeclId.Map.fold
++    (fun _ f (before, after) -> (count f before, count (process f) after))
++    crate.fun_decls ((0, 0, 0), (0, 0, 0))
++
++let apply_passes (crate : crate) : crate =
++  let crate, process = prepare_body_passes crate in
+   let fun_decls : fun_decl FunDeclId.Map.t =
+     let num_decls = FunDeclId.Map.cardinal crate.fun_decls in
+     ProgressBar.with_reporter num_decls "Applied prepasses: " (fun report ->
+         FunDeclId.Map.map
+           (fun f ->
+-            [%ltrace
+-              let env = Print.crate_to_fmt_env crate in
+-              "Before applying the prepasses:\n"
+-              ^ Print.fun_decl_to_string env "" " " f];
+-            let f : fun_decl =
+-              List.fold_left
+-                (fun f (name, pass) -> apply_function_pass name pass f)
+-                f function_passes
+-            in
++            let f = process f in
+             report 1;
+             f)
+           crate.fun_decls)

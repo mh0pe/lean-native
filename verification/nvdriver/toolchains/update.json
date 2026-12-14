@@ -8,12 +8,13 @@
   },
   "run": "Local x86-64 Linux, OCaml 5.3.0, Lean 4.36.0. Charon used --no-code-duplication with the raised recursion limit. Prior includes the same reporting flag.",
   "sha256": {
-    "aeneas.patch": "d2d5a13732aa7c771d7f7d8660f3ab0dc50da6a7b8f71b2c0ecc849947c059fd",
+    "aeneas.patch": "224a0814ffe98941e0afb220424f197d4453a6e94359c902b86f183e402bba74",
     "anneal.patch": "60525ec786279972eb77c804887ca92a0ee5d5aa327d0ebb26a291317049cc61",
     "readers/Get.lean": "26465a014588c8e83fa1888a7d0cb4ac9f7720a9ccdab6b4b827af0bad8ae328",
     "readers/GetChecked.lean": "e8d07e05d05c2bb6192bd723c349c3084b34143bd145077238b5d872c322e4f8",
     "readers/native.rs": "afe0d2257f8b12c340064017a65eb690918ef6dd4e3711fbf1d91ae95e3500cd",
-    "loops/src/lib.rs": "dc1d310563f7b1a1e650667778d18682a2bcdfa44e9db9e70985b8291076df6a"
+    "loops/src/lib.rs": "dc1d310563f7b1a1e650667778d18682a2bcdfa44e9db9e70985b8291076df6a",
+    "previously-dropped.tsv": "b801cb5f0655cdba13ff25da75b073cf84a4f9b95568c744ec7d0ef05b4db74b"
   },
   "interpretation": "Exit is the Aeneas process status. Ignored, signature and body count diagnostic messages. A zero exit does not certify Lean elaboration. Selections overlap.",
   "selections": {
@@ -239,7 +240,13 @@
   "preprocessing_gpu_base_post_load": {
     "sha256": "1aa2cbaefa6cfda1c955395147f7469a4220440118747137b65f47cbc27fa067",
     "prior": "LLBC preprocessing only: structured=60->57 errors=0->3 other=80->80",
-    "current": "LLBC preprocessing only: structured=60->60 errors=0->0 other=80->80"
+    "current": "LLBC preprocessing only: structured=60->60 errors=0->0 other=80->80",
+    "subsequent_translation": {
+      "timeout_seconds": 440,
+      "status": 124,
+      "reported_body_failures_at_timeout": 2,
+      "lean_files": 0
+    }
   },
   "loop_unit": {
     "native_and_concrete_assertions": 9,
@@ -269,5 +276,77 @@
     "typed_capture_passed": 280,
     "failures": 0,
     "channel_record": "channel/results.json"
+  },
+  "whole_default_core": {
+    "mode": "LLBC body passes only, before declaration cleanup, borrow checking or Lean export",
+    "input": {
+      "bytes": 93266959,
+      "sha256": "00cf234ca385973bbf8d88a222d71f390a5360c484df54763d6564df41b3689e"
+    },
+    "previous_body_passes": {
+      "structured_input": 27913,
+      "structured_retained": 27693,
+      "body_errors": 220,
+      "other_declarations": 893,
+      "diagnostics": {
+        "Returns inside of nested loops are not supported yet": 70,
+        "Breaks to outer loops are not supported yet": 91,
+        "Early returns inside of loops are not supported yet": 25,
+        "Continue to outer loops are not supported yet": 34
+      },
+      "exit": 1
+    },
+    "patched_body_passes": {
+      "structured_input": 27913,
+      "structured_retained": 27913,
+      "body_errors": 0,
+      "other_declarations": 893,
+      "diagnostics": {},
+      "exit": 0
+    }
+  },
+  "preprocessing_hypervisor": {
+    "sha256": "90be4de61bcb0d4279b3ce4e1a3a34149d6f8a732a7deda29ef3c4cd9421c0a8",
+    "prior": "LLBC preprocessing only: structured=137->135 errors=0->2 other=118->118",
+    "current": "LLBC preprocessing only: structured=137->137 errors=0->0 other=118->118"
+  },
+  "sibling_loop_unit": {
+    "native_and_concrete_assertions": 4,
+    "source": {
+      "bytes": 540,
+      "sha256": "1e46b7ba321d289a49e2a94567c70c9f8888046c5303c8b0b3cd128f9e4a6eff"
+    },
+    "prior": "LLBC preprocessing only: structured=2->1 errors=0->1 other=24->24",
+    "current": "LLBC preprocessing only: structured=2->2 errors=0->0 other=24->24"
+  },
+  "serialization_parity": {
+    "unit": {
+      "postcard": {
+        "bytes": 48098,
+        "sha256": "00a26df6a0d9909c15f8f8dbd1f8aa31e4e6b06f6369afefe9376733adf953cd"
+      },
+      "json": {
+        "bytes": 256510,
+        "sha256": "5ff552888f8354cce9781effd4e109acdd7ee9dfee255e8d40914911e22dcfb8"
+      },
+      "common_lean": {
+        "bytes": 8835,
+        "sha256": "955c11454a9532696a3bf6baf72c5d409cc37fbc7f0f27bf0109bd067a1e5379"
+      }
+    },
+    "get": {
+      "postcard": {
+        "bytes": 71217,
+        "sha256": "8f6aef45f6db503afb99a48cceecee2c8d1c0e6469a71665cb18256cedad57c9"
+      },
+      "json": {
+        "bytes": 302588,
+        "sha256": "f2ee26618f05c0d753648ed09f3a60b69c070c3ab239feb7ef04f2b1fa2bf591"
+      },
+      "common_lean": {
+        "bytes": 8792,
+        "sha256": "26465a014588c8e83fa1888a7d0cb4ac9f7720a9ccdab6b4b827af0bad8ae328"
+      }
+    }
   }
 }

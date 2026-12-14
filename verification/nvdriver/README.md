@@ -24,6 +24,10 @@ now captures [13 selected entries](toolchains/channel/README.md) directly from t
 Aeneas exports the control lookup with a separately linked method table and
 the [checked little-endian readers](toolchains/readers/GetChecked.lean).
 The reader proofs use explicit models for external operations.
+In a [separate preprocessing comparison](toolchains/README.md#whole-default-core-preprocessing),
+Aeneas retained 27,913 of 27,913 structured bodies from the
+default core library, up from 27,693. This count precedes borrow
+checking and Lean export.
 Additional proofs check [unsigned widening](toolchains/Widen.lean) and
 [eager Option conversion](toolchains/channel/OkOr.lean) in
 Anneal's executable semantics. The joint theorem above still concerns only

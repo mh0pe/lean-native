@@ -48,7 +48,11 @@ from prefixes of a fixed ten-byte buffer. Some offsets repeat. These proofs
 assume the external models and the correctness of the translation.
 
 The enclosing `le` selection still fails on the mutable borrowing closure
-in `le::set::array`. The output of a failing run is excluded from proof inputs.
+in `le::set::array`. Its generated closure has no implementation. Both
+branches of the partial writer call `get_mut_back` with the same argument
+without using the value to be stored. We exclude this output from proof inputs.
+A fix must account for write-back through `and_then` on every successful
+store, in addition to resolving the closure's input and output lifetimes.
 
 **Control flow.** Nonlocal breaks, continues and returns are routed through
 the intervening loops from the inside out. A single destination with no
@@ -66,17 +70,62 @@ checks nine outcomes in native Rust and Aeneas, then deliberately changes
 an expected result and requires the interpreter to reject it. The same
 fixture also covers passing a pure function to `Option::map`.
 
+If copying a loop continuation would strand a return in a later loop,
+the translator retries once from the original body with explicit exit
+routing. [Two consecutive searches](loops/sibling.rs) exercise four more
+native and interpreted cases. They include a match in both loops, a match
+only in the second, exhaustion and empty inputs. This also fixes two
+lost bodies in `hypervisor`, where preprocessing retains 137 of 137.
+
 In `gpu::base_post_load`, preprocessing now preserves 60 of 60 structured
 bodies. The previous patch preserved 57. The first two later failures in
 `remove_p2p_caps` and `set_p2p_caps` involve uninitialized values during
-symbolic execution. No proof uses this partial translation.
+symbolic execution. That separate translation timed out after 440 seconds
+with two reported body failures and no Lean files.
 
-**Measurement.** The new `-prepasses-only` flag accepts JSON or Postcard
-LLBC, reports structured, error and other body counts and stops before
-borrow checking. Errors give a failing exit status. The command writes
-no Lean files. With the patched Charon and Aeneas binaries available, use
-`bash "$t/preprocess.sh" "$nv" "$work/measurement" "$work/aeneas"` for the
-default library. Only this diagnostic accepts the Postcard suffix.
+### Whole default core preprocessing
+
+Both runs used the same 93,266,959-byte Postcard input and the same
+measurement code. The [run record](update.json) includes the input hash.
+The [list of previously dropped bodies](previously-dropped.tsv) gives
+the source location and original diagnostic for each of the 220 cases.
+The diagnostic counts structured bodies after array and anonymous
+constant preparation, so its denominator differs from the earlier raw
+Charon census. It counts generated functions as well as source functions.
+
+| Per-body passes on `nv-rs-core` | Prior patch | Current patch |
+|---|---:|---:|
+| Structured input | 27,913 | 27,913 |
+| Structured bodies retained | 27,693 | 27,913 |
+| Bodies replaced with errors | 220 | 0 |
+| Other declarations | 893 | 893 |
+
+The `-prepasses-only` mode runs the same per-function passes as normal
+translation, counts each result and then releases it. It stops before
+declaration-wide cleanup, borrow checking and Lean export. Any body
+error causes a failing exit. Preserving bodies does not establish
+translation success or semantic equivalence.
+
+Ordinary translation also accepts `.llbc.postcard`. It strips the transport
+suffix before deriving the module name. The loop fixture and checked
+readers exported byte-identical Lean files with JSON and Postcard.
+
+To compare the body passes after the [replay setup](#replay), run the
+following from a fork checkout with commit `2511e2f` available. The
+[comparison build](prior-prepasses.sh) instruments the previous
+`PrePasses.ml` with the same reporting code as the current patch. Other
+files, including the loader, use the current patch. The final command
+expects a failing exit for the 220 errors.
+
+```bash
+bash "$t/prior-prepasses.sh" "$ae" "$work/prior-passes"
+bash "$t/preprocess.sh" "$nv" "$work/measurement" "$work/aeneas"
+ulimit -s 65536
+rc=0
+OCAMLRUNPARAM=o=20 "$work/prior-passes" -no-progress-bar -backend lean \
+  -prepasses-only "$work/measurement/NvCore.llbc.postcard" || rc=$?
+test "$rc" = 1
+```
 
 ### First-run regression cases
 
@@ -130,7 +179,7 @@ translation. We stopped it after 18 minutes 21 seconds at 35.0 GiB resident
 memory on a shared 50 GiB host. It had reported 236 failed body translations
 by then. That count is a lower bound. The two executions stopped at different
 stages, so there is no defensible percentage of functions translated.
-Remaining failures include real nested control flow, dynamic trait types,
+In that run, failures included nested control flow, dynamic trait types,
 lifetime constraints and borrow analysis.
 
 ## Anneal

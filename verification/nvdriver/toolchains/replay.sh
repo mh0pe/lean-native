@@ -80,6 +80,12 @@ done
 extract le::get shared --no-code-duplication
 translate "$new" shared get new
 python3 "$v/toolchains/readers/check.py" "$out/shared/new/get/Get.lean"
+mkdir -p "$out/compact"
+"$charon_bin" cargo --preset=aeneas --sysroot default --error-on-warnings \
+  --start-from crate::le::get --no-code-duplication --format postcard \
+  --dest-file="$out/compact/get.llbc.postcard" -- --lib
+"$new" -no-progress-bar -backend lean -dest "$out/compact" "$out/compact/get.llbc.postcard"
+python3 "$v/toolchains/readers/check.py" "$out/compact/Get.lean"
 (
   if [[ -n ${LEAN436_BIN:-} ]]; then export PATH="$LEAN436_BIN:$PATH"; fi
   cd "$v/toolchains/readers"
@@ -92,6 +98,12 @@ extract gpu::base_post_load shared --no-code-duplication
 "$new" -backend lean -prepasses-only -no-progress-bar \
   "$out/shared/base_post_load.llbc" >"$out/shared/prepasses.log" 2>&1
 grep -Fq 'structured=60->60 errors=0->0 other=80->80' "$out/shared/prepasses.log"
+
+# Early returns in the first of two consecutive search loops.
+extract hypervisor shared --no-code-duplication
+"$new" -backend lean -prepasses-only -no-progress-bar \
+  "$out/shared/hypervisor.llbc" >"$out/shared/hypervisor.log" 2>&1
+grep -Fq 'structured=137->137 errors=0->0 other=118->118' "$out/shared/hypervisor.log"
 
 # Isolate the fixed point over the slots array from the cost of translating
 # all 2,107 initializers. The table is an external dependency of this check.

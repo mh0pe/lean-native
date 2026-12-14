@@ -1,0 +1,221 @@
+source	function	prior_diagnostic
+src/nvidia/src/fifo/init.rs:105:0-129:1	nv_rs_core::fifo::init::initialize_timeouts	Breaks to outer loops are not supported yet
+src/nvidia/src/fifo/load.rs:492:0-542:1	nv_rs_core::fifo::load::program_context_switch_timeout	Returns inside of nested loops are not supported yet
+src/nvidia/src/fifo/load.rs:713:0-744:1	nv_rs_core::fifo::load::unload	Early returns inside of loops are not supported yet
+src/nvidia/src/fifo/lpwr.rs:46:4-74:5	nv_rs_core::fifo::lpwr::{nv_rs_core::fifo::lpwr::Reference}::acquire	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu.rs:381:22-390:9	nv_rs_core::gpu::{nv_rs_core::gpu::Registry<B, Clause0_Gpu>}::construct::{impl core::ops::function::FnMut<(), core::result::Result<(), nv_rs_abi::NvStatus>> for nv_rs_core::gpu::{nv_rs_core::gpu::Registry<B, Clause0_Gpu>}::construct::{closure#1}<'_0, '_1, '_2, '_3, '_4, B, Clause0_Gpu>}::call_mut	Early returns inside of loops are not supported yet
+src/nvidia/src/gpu/acr_load.rs:505:0-577:1	nv_rs_core::gpu::acr_load::write_region_image	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/acr_load_bar2.rs:569:4-630:5	nv_rs_core::gpu::acr_load_bar2::{impl nv_rs_core::gpu::acr_load::Services<usize, Clause0_Timeout> for nv_rs_core::gpu::acr_load_bar2::Bar2Services<'_0, I, Clause0_Timeout>}::address_space_map	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/acr_load_bar2.rs:636:4-672:5	nv_rs_core::gpu::acr_load_bar2::{impl nv_rs_core::gpu::acr_load::Services<usize, Clause0_Timeout> for nv_rs_core::gpu::acr_load_bar2::Bar2Services<'_0, I, Clause0_Timeout>}::address_space_unmap	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/acr_unload.rs:613:0-717:1	nv_rs_core::gpu::acr_unload::launch	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/base_load.rs:410:0-477:1	nv_rs_core::gpu::base_load::post_load_broadcast	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/base_load.rs:485:0-577:1	nv_rs_core::gpu::base_load::load	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/base_post_load.rs:296:0-334:1	nv_rs_core::gpu::base_post_load::remove_p2p_caps	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/base_post_load.rs:340:0-408:1	nv_rs_core::gpu::base_post_load::set_p2p_caps	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/base_post_load.rs:443:0-514:1	nv_rs_core::gpu::base_post_load::post_load	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/base_pre_init.rs:271:0-311:1	nv_rs_core::gpu::base_pre_init::remove_missing_engines	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/bus_stage.rs:207:0-245:1	nv_rs_core::gpu::bus_stage::load_slot_188	Early returns inside of loops are not supported yet
+src/nvidia/src/gpu/clock_assemble.rs:85:0-199:1	nv_rs_core::gpu::clock_assemble::assemble	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/clock_factory.rs:57:0-119:1	nv_rs_core::gpu::clock_factory::initialize	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/clock_level_memory.rs:46:4-69:5	nv_rs_core::gpu::clock_level_memory::{nv_rs_core::gpu::clock_level_memory::Memory<'slots, 'image>}::bind	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/clock_owned.rs:204:4-268:5	nv_rs_core::gpu::clock_owned::{nv_rs_core::gpu::clock_owned::Registry<'a, B>}::construct_helpers	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/clock_pool.rs:132:4-179:5	nv_rs_core::gpu::clock_pool::{nv_rs_core::gpu::clock_pool::Pool}::decode_original_layout	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/clock_pool.rs:80:0-128:1	nv_rs_core::gpu::clock_pool::reset_present	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/clock_preinit.rs:50:0-204:1	nv_rs_core::gpu::clock_preinit::initialize	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/clock_registry.rs:135:4-213:5	nv_rs_core::gpu::clock_registry::{nv_rs_core::gpu::clock_registry::Registry<'a, B>}::bind	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/clock_registry.rs:304:4-405:5	nv_rs_core::gpu::clock_registry::{nv_rs_core::gpu::clock_registry::Registry<'a, B>}::flush	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/clock_registry.rs:406:4-441:5	nv_rs_core::gpu::clock_registry::{nv_rs_core::gpu::clock_registry::Registry<'a, B>}::refresh_pool	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/clock_registry.rs:488:4-677:5	nv_rs_core::gpu::clock_registry::{nv_rs_core::gpu::clock_registry::Registry<'a, B>}::dispatch	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/clock_registry.rs:678:4-796:5	nv_rs_core::gpu::clock_registry::{nv_rs_core::gpu::clock_registry::Registry<'a, B>}::preflight	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/clock_registry.rs:869:0-887:1	nv_rs_core::gpu::clock_registry::arena_fingerprint	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/component_manifest.rs:104:4-139:5	nv_rs_core::gpu::component_manifest::{nv_rs_core::gpu::component_manifest::Manifest<'a>}::validate_plan	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/component_manifest.rs:189:4-229:5	nv_rs_core::gpu::component_manifest::{nv_rs_core::gpu::component_manifest::BoundPlan<'a, T>}::new	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/display_outputs.rs:488:0-683:1	nv_rs_core::gpu::display_outputs::parse_prom_dcb_checked_inner	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/dp_dsc.rs:1616:0-1930:1	nv_rs_core::gpu::dp_dsc::generate_pps_single	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/engine_set.rs:235:4-289:5	nv_rs_core::gpu::engine_set::{nv_rs_core::gpu::engine_set::EngineSet}::build	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/engine_set.rs:434:4-469:5	nv_rs_core::gpu::engine_set::{nv_rs_core::gpu::engine_set::Dispatcher<'a, B>}::with_classes	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/firmware_pack.rs:61:4-103:5	nv_rs_core::gpu::firmware_pack::{nv_rs_core::gpu::firmware_pack::Pack<'a>}::parse	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/firmware_unpack.rs:219:4-283:5	nv_rs_core::gpu::firmware_unpack::{nv_rs_core::gpu::firmware_unpack::Decoder<'_0, '_1>}::tables	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/firmware_unpack.rs:284:4-319:5	nv_rs_core::gpu::firmware_unpack::{nv_rs_core::gpu::firmware_unpack::Decoder<'_0, '_1>}::compressed	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/firmware_unpack.rs:320:4-357:5	nv_rs_core::gpu::firmware_unpack::{nv_rs_core::gpu::firmware_unpack::Decoder<'_0, '_1>}::run	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/firmware_unpack.rs:93:4-128:5	nv_rs_core::gpu::firmware_unpack::{nv_rs_core::gpu::firmware_unpack::Table<N>}::build	Early returns inside of loops are not supported yet
+src/nvidia/src/gpu/fsp.rs:208:0-219:1	nv_rs_core::gpu::fsp::send	Early returns inside of loops are not supported yet
+src/nvidia/src/gpu/ga10x_gsp.rs:1964:0-2049:1	nv_rs_core::gpu::ga10x_gsp::rpc_large_for	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/ga10x_gsp.rs:2082:0-2161:1	nv_rs_core::gpu::ga10x_gsp::ga100_pce_lce_map	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/ga10x_gsp.rs:774:0-880:1	nv_rs_core::gpu::ga10x_gsp::find_fwsec_inner	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gp100_inforom.rs:337:0-373:1	nv_rs_core::gpu::gp100_inforom::assemble	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gp106_sec2_boot.rs:49:4-63:5	nv_rs_core::gpu::gp106_sec2_boot::{nv_rs_core::gpu::gp106_sec2_boot::Loader<'a>}::load	Early returns inside of loops are not supported yet
+src/nvidia/src/gpu/gp106_sec2_inputs.rs:35:0-98:1	nv_rs_core::gpu::gp106_sec2_inputs::read	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gp106_sec2_run.rs:138:0-194:1	nv_rs_core::gpu::gp106_sec2_run::run	Early returns inside of loops are not supported yet
+src/nvidia/src/gpu/gp106_upload.rs:50:0-101:1	nv_rs_core::gpu::gp106_upload::upload	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gr_fecs_start.rs:521:0-593:1	nv_rs_core::gpu::gr_fecs_start::body	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gr_golden.rs:177:0-269:1	nv_rs_core::gpu::gr_golden::ctxsw_reset	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gr_golden.rs:526:0-554:1	nv_rs_core::gpu::gr_golden::replay_veid_bundle_list	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gr_init.rs:339:0-413:1	nv_rs_core::gpu::gr_init::sm_score	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gr_init.rs:437:0-486:1	nv_rs_core::gpu::gr_init::sm_ids	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gr_init.rs:505:0-627:1	nv_rs_core::gpu::gr_init::init_locked_into	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gr_load_sequence.rs:486:4-530:5	nv_rs_core::gpu::gr_load_sequence::{nv_rs_core::gpu::gr_load_sequence::Run<'_0, '_1, I, Clause0_Unavailable>}::tpc_counts	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gr_load_sequence.rs:596:4-611:5	nv_rs_core::gpu::gr_load_sequence::{nv_rs_core::gpu::gr_load_sequence::Run<'_0, '_1, I, Clause0_Unavailable>}::verify	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/gr_load_sequence.rs:660:4-695:5	nv_rs_core::gpu::gr_load_sequence::{nv_rs_core::gpu::gr_load_sequence::Run<'_0, '_1, I, Clause0_Unavailable>}::unit_enables	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gr_unload.rs:95:0-139:1	nv_rs_core::gpu::gr_unload::body	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gsp_boot.rs:1919:0-1972:1	nv_rs_core::gpu::gsp_boot::reset_gsp_falcon_gh100	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gsp_boot.rs:2031:0-2066:1	nv_rs_core::gpu::gsp_boot::reset_gsp_falcon	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gsp_boot.rs:700:4-727:5	nv_rs_core::gpu::gsp_boot::{nv_rs_core::gpu::gsp_boot::GspRadix3Layout}::build_page_tables	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gsp_boot.rs:966:0-1072:1	nv_rs_core::gpu::gsp_boot::execute_sec2_booter_load	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/gsp_transport.rs:691:0-768:1	nv_rs_core::gpu::gsp_transport::write_boot_payloads	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_irq_service.rs:180:0-286:1	nv_rs_core::gpu::gv100_irq_service::clear_pgraph_exceptions	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_irq_service.rs:362:4-501:5	nv_rs_core::gpu::gv100_irq_service::{nv_rs_core::gpu::gv100_irq_service::StormGuardedServicer}::thread_service_into	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_link.rs:46:0-157:1	nv_rs_core::gpu::gv100::load::link::train_link	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gv100_load.rs:165:0-274:1	nv_rs_core::gpu::gv100::load::state_load_core	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_p0_boost.rs:1112:0-1196:1	nv_rs_core::gpu::gv100_p0_boost::restore_gv100_p0	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_p0_boost.rs:605:0-639:1	nv_rs_core::gpu::gv100_p0_boost::ramp_naflls	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_p0_boost.rs:824:0-869:1	nv_rs_core::gpu::gv100_p0_boost::set_gv100_idle_clocks	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gv100_pmu_tables.rs:1242:0-1369:1	nv_rs_core::gpu::gv100_pmu_tables::pwr_policy	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gv100_pmu_tables.rs:311:0-331:1	nv_rs_core::gpu::gv100_pmu_tables::var_dependents	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_pmu_tables.rs:351:0-392:1	nv_rs_core::gpu::gv100_pmu_tables::eq_dependents	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_pmu_tables.rs:416:0-489:1	nv_rs_core::gpu::gv100_pmu_tables::vfe_var	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_pmu_tables.rs:491:0-548:1	nv_rs_core::gpu::gv100_pmu_tables::vfe_equ	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_pmu_tables.rs:552:0-605:1	nv_rs_core::gpu::gv100_pmu_tables::vpstate	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_pmu_tables.rs:607:0-660:1	nv_rs_core::gpu::gv100_pmu_tables::pstate	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_pmu_tables.rs:736:0-804:1	nv_rs_core::gpu::gv100_pmu_tables::pwr_sensor	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_pmu_tables.rs:827:0-936:1	nv_rs_core::gpu::gv100_pmu_tables::pwr_devices	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gv100_pmu_tables.rs:938:0-1069:1	nv_rs_core::gpu::gv100_pmu_tables::pwr_device	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gv100_power.rs:72:0-174:1	nv_rs_core::gpu::gv100::power::apply_power_policy	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/gv11b_acr.rs:637:0-678:1	nv_rs_core::gpu::gv11b_acr::compose_wpr_blob	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/gv11b_acr.rs:824:0-841:1	nv_rs_core::gpu::gv11b_acr::load_imem	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/intr_table.rs:209:0-300:1	nv_rs_core::gpu::intr_table::engine_rows_body	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/intr_table.rs:333:0-401:1	nv_rs_core::gpu::intr_table::build_with_rows	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/legacy_hal.rs:1655:4-1690:5	nv_rs_core::gpu::legacy_hal::pre_gsp_boot::exec_mmio_ops	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/lsfm_mask.rs:645:0-700:1	nv_rs_core::gpu::lsfm_mask::init_locked	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/memsys_zbc.rs:304:4-315:5	nv_rs_core::gpu::memsys_zbc::{nv_rs_core::gpu::memsys_zbc::Service<'_0, I, Clause0_Unavailable>}::clear_ltc	Early returns inside of loops are not supported yet
+src/nvidia/src/gpu/memsys_zbc.rs:553:4-580:5	nv_rs_core::gpu::memsys_zbc::{nv_rs_core::gpu::memsys_zbc::Service<'_0, I, Clause0_Unavailable>}::clear_clients	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/msgq_gmc.rs:533:0-615:1	nv_rs_core::gpu::msgq_gmc::receive_status	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/multi_gpu.rs:374:4-412:5	nv_rs_core::gpu::multi_gpu::{nv_rs_core::gpu::multi_gpu::FabricExportTable}::export_memory	Early returns inside of loops are not supported yet
+src/nvidia/src/gpu/nvkv.rs:1157:4-1191:5	nv_rs_core::gpu::nvkv::{nv_rs_core::gpu::nvkv::R620GspStaticConfig}::validate_for_install	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/nvkv.rs:237:0-322:1	nv_rs_core::gpu::nvkv::decode	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/nvkv.rs:729:0-836:1	nv_rs_core::gpu::nvkv::decode_nvkv	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/pf.rs:181:0-276:1	nv_rs_core::gpu::pf::load	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/pf_construct.rs:135:0-212:1	nv_rs_core::gpu::pf_construct::construct	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/pmu_bar2.rs:478:4-522:5	nv_rs_core::gpu::pmu_bar2::{nv_rs_core::gpu::pmu_bar2::Space}::levels_for	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/pmu_bar2.rs:526:4-553:5	nv_rs_core::gpu::pmu_bar2::{nv_rs_core::gpu::pmu_bar2::Space}::entries	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/pmu_bar2.rs:692:4-769:5	nv_rs_core::gpu::pmu_bar2::{nv_rs_core::gpu::pmu_bar2::Space}::unmap	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/pmu_fbq.rs:483:4-574:5	nv_rs_core::gpu::pmu_fbq::{nv_rs_core::gpu::pmu_fbq::Transport}::receive	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/pmu_level.rs:452:0-489:1	nv_rs_core::gpu::pmu_level::memory_system_044310	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/pmu_ls_start.rs:301:0-324:1	nv_rs_core::gpu::pmu_ls_start::reset_engine	Early returns inside of loops are not supported yet
+src/nvidia/src/gpu/rc_recovery.rs:80:4-142:5	nv_rs_core::gpu::rc_recovery::{nv_rs_core::gpu::rc_recovery::RcWatchdogState}::change_state	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/rc_recovery.rs:987:4-1064:5	nv_rs_core::gpu::rc_recovery::{nv_rs_core::gpu::rc_recovery::GpuDirectRdmaRegistry}::dma_map_pages	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/rom_acpi.rs:105:0-230:1	nv_rs_core::gpu::rom_acpi::assemble	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/rom_bit.rs:163:0-219:1	nv_rs_core::gpu::rom_bit::bios_unpack_data	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/rom_prom.rs:129:4-217:5	nv_rs_core::gpu::rom_prom::{nv_rs_core::gpu::rom_prom::Reader<'a, I>}::descriptors	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/rom_transform.rs:144:0-246:1	nv_rs_core::gpu::rom_transform::transform	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/rom_transform.rs:84:0-111:1	nv_rs_core::gpu::rom_transform::apply_delta	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/rom_validate.rs:74:0-196:1	nv_rs_core::gpu::rom_validate::validate	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/stall_scope.rs:46:18-77:5	nv_rs_core::gpu::stall_scope::pmu_wait_pass::{impl core::ops::function::FnMut<(), core::result::Result<(), nv_rs_abi::NvStatus>> for nv_rs_core::gpu::stall_scope::pmu_wait_pass::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, '_9, '_10, '_11, O, T1, T2, Clause0_Context>}::call_mut	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/timer.rs:107:0-160:1	nv_rs_core::gpu::timer::read_time_ns	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/vbios_devinit.rs:125:0-150:1	nv_rs_core::gpu::vbios_devinit::gp104_preos	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/vbios_devinit.rs:212:0-384:1	nv_rs_core::gpu::vbios_devinit::parse_devinit_from_rom	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/vbios_devinit.rs:730:0-847:1	nv_rs_core::gpu::vbios_devinit::inforom_unpack_object	Continue to outer loops are not supported yet
+src/nvidia/src/gpu/vbios_devinit/gm107_gpio.rs:54:4-107:5	nv_rs_core::gpu::vbios_devinit::gm107_gpio::{nv_rs_core::gpu::vbios_devinit::gm107_gpio::PrimaryGpio<'a>}::parse	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/wpr_blob.rs:214:0-329:1	nv_rs_core::gpu::wpr_blob::compose_into	Returns inside of nested loops are not supported yet
+src/nvidia/src/gpu/wpr_blob.rs:423:0-437:1	nv_rs_core::gpu::wpr_blob::gv100_scratch_bytes	Breaks to outer loops are not supported yet
+src/nvidia/src/gpu/wpr_shadow.rs:216:4-368:5	nv_rs_core::gpu::wpr_shadow::{nv_rs_core::gpu::wpr_shadow::Gather<B, Clause0_Allocation, Clause0_Mapping, Clause0_Buffer, Clause0_Group, Clause0_Gpu, Clause0_Unavailable>}::inner	Continue to outer loops are not supported yet
+src/nvidia/src/gpu_nice.rs:1974:4-2002:5	nv_rs_core::gpu_nice::{nv_rs_core::gpu_nice::GpuNiceTable}::invalidate_tsg_attempt	Early returns inside of loops are not supported yet
+src/nvidia/src/gpu_nice.rs:984:4-1016:5	nv_rs_core::gpu_nice::{nv_rs_core::gpu_nice::GpuNiceTable}::add_desktop_comm	Returns inside of nested loops are not supported yet
+src/nvidia/src/hardware.rs:150:0-186:1	nv_rs_core::hardware::product	Returns inside of nested loops are not supported yet
+src/nvidia/src/hypervisor.rs:599:4-665:5	nv_rs_core::hypervisor::{nv_rs_core::hypervisor::VfPciInfoTable}::process	Early returns inside of loops are not supported yet
+src/nvidia/src/hypervisor.rs:746:4-764:5	nv_rs_core::hypervisor::{nv_rs_core::hypervisor::VgpuHostManager}::create_vgpu_type	Early returns inside of loops are not supported yet
+src/nvidia/src/mmu/arena_tables.rs:392:4-420:5	nv_rs_core::mmu::arena_tables::{nv_rs_core::mmu::arena_tables::Tree<'a, B, Clause0_Page>}::recover	Returns inside of nested loops are not supported yet
+src/nvidia/src/mmu/bar1_dynamic.rs:425:4-484:5	nv_rs_core::mmu::bar1_dynamic::{nv_rs_core::mmu::bar1_dynamic::DynamicBar1Allocator<A>[TraitClause0]}::reserve	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/bar1_dynamic.rs:583:4-781:5	nv_rs_core::mmu::bar1_dynamic::{nv_rs_core::mmu::bar1_dynamic::DynamicBar1Allocator<A>[TraitClause0]}::reserve_one_extent	Returns inside of nested loops are not supported yet
+src/nvidia/src/mmu/bar1_setup.rs:1023:4-1104:5	nv_rs_core::mmu::bar1_setup::{nv_rs_core::mmu::bar1_setup::Space}::init_with	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/bar1_setup.rs:1307:4-1371:5	nv_rs_core::mmu::bar1_setup::{nv_rs_core::mmu::bar1_setup::Space}::mappable	Continue to outer loops are not supported yet
+src/nvidia/src/mmu/bar1_setup.rs:1374:4-1433:5	nv_rs_core::mmu::bar1_setup::{nv_rs_core::mmu::bar1_setup::Space}::reserve	Continue to outer loops are not supported yet
+src/nvidia/src/mmu/bar1_setup.rs:1614:4-1804:5	nv_rs_core::mmu::bar1_setup::{nv_rs_core::mmu::bar1_setup::Space}::map_span	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/bar1_setup.rs:1929:4-2024:5	nv_rs_core::mmu::bar1_setup::{nv_rs_core::mmu::bar1_setup::Space}::remove	Continue to outer loops are not supported yet
+src/nvidia/src/mmu/bar1_setup.rs:2081:4-2140:5	nv_rs_core::mmu::bar1_setup::{nv_rs_core::mmu::bar1_setup::Space}::destroy_directories	Continue to outer loops are not supported yet
+src/nvidia/src/mmu/bar1_setup.rs:2156:4-2255:5	nv_rs_core::mmu::bar1_setup::{nv_rs_core::mmu::bar1_setup::Space}::destroy_with	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/bar2_setup.rs:577:0-646:1	nv_rs_core::mmu::bar2_setup::setup_gpu_va_space	Returns inside of nested loops are not supported yet
+src/nvidia/src/mmu/bar2_setup.rs:699:0-720:1	nv_rs_core::mmu::bar2_setup::invalidate_space	Returns inside of nested loops are not supported yet
+src/nvidia/src/mmu/bar2_setup.rs:732:0-759:1	nv_rs_core::mmu::bar2_setup::map_page_levels	Continue to outer loops are not supported yet
+src/nvidia/src/mmu/bar2_setup.rs:826:0-865:1	nv_rs_core::mmu::bar2_setup::pattern_test	Returns inside of nested loops are not supported yet
+src/nvidia/src/mmu/engine_discovery.rs:106:4-134:5	nv_rs_core::mmu::engine_discovery::{nv_rs_core::mmu::engine_discovery::Topology}::read_into_for	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/engine_discovery.rs:587:0-633:1	nv_rs_core::mmu::engine_discovery::observe_runlist_references	Returns inside of nested loops are not supported yet
+src/nvidia/src/mmu/fault_ring.rs:216:4-265:5	nv_rs_core::mmu::fault_ring::{nv_rs_core::mmu::fault_ring::Ring<B, N>}::copy_inner	Early returns inside of loops are not supported yet
+src/nvidia/src/mmu/fault_ring.rs:269:4-294:5	nv_rs_core::mmu::fault_ring::{nv_rs_core::mmu::fault_ring::Ring<B, N>}::process	Early returns inside of loops are not supported yet
+src/nvidia/src/mmu/gp106_bootstrap.rs:55:4-74:5	nv_rs_core::mmu::gp106_bootstrap::{nv_rs_core::mmu::gp106_bootstrap::Heap<N>}::initialize_ranges	Early returns inside of loops are not supported yet
+src/nvidia/src/mmu/instance.rs:158:4-199:5	nv_rs_core::mmu::instance::{nv_rs_core::mmu::instance::UnpublishedInstance<B, N>}::commit_patches	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/mmu_recovery.rs:269:4-442:5	nv_rs_core::mmu::mmu_recovery::{nv_rs_core::mmu::mmu_recovery::Execution<'a, 'c, B, T, E, Clause0_Access, Clause0_Gr, N>}::run_inner	Returns inside of nested loops are not supported yet
+src/nvidia/src/mmu/placement.rs:1255:0-1292:1	nv_rs_core::mmu::placement::fifo_init	Returns inside of nested loops are not supported yet
+src/nvidia/src/mmu/pramin.rs:141:4-183:5	nv_rs_core::mmu::pramin::{nv_rs_core::mmu::pramin::Window}::read	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/pramin.rs:90:4-136:5	nv_rs_core::mmu::pramin::{nv_rs_core::mmu::pramin::Window}::write	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/table_store.rs:438:4-465:5	nv_rs_core::mmu::table_store::{nv_rs_core::mmu::table_store::TableStore<B, N>}::recover	Returns inside of nested loops are not supported yet
+src/nvidia/src/mmu/transaction.rs:125:4-153:5	nv_rs_core::mmu::transaction::{nv_rs_core::mmu::transaction::MappingTransaction<N>}::recover	Early returns inside of loops are not supported yet
+src/nvidia/src/mmu/transaction.rs:61:4-121:5	nv_rs_core::mmu::transaction::{nv_rs_core::mmu::transaction::MappingTransaction<N>}::commit	Returns inside of nested loops are not supported yet
+src/nvidia/src/mmu/v2_map.rs:1231:0-1592:1	nv_rs_core::mmu::v2_map::map_sysmem_range	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/v2_map.rs:1598:0-1978:1	nv_rs_core::mmu::v2_map::unmap_range	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/v2_map.rs:893:0-1185:1	nv_rs_core::mmu::v2_map::map_vram_range	Breaks to outer loops are not supported yet
+src/nvidia/src/mmu/vram.rs:131:0-183:1	nv_rs_core::mmu::vram::read_maxwell_fb_bytes	Breaks to outer loops are not supported yet
+src/nvidia/src/nvkms/mod.rs:394:4-410:5	nv_rs_core::nvkms::{nv_rs_core::nvkms::SurfaceRegistry}::handle_in_use	Breaks to outer loops are not supported yet
+src/nvidia/src/nvkms/mod.rs:597:4-627:5	nv_rs_core::nvkms::{nv_rs_core::nvkms::SurfaceRegistry}::exists	Breaks to outer loops are not supported yet
+src/nvidia/src/nvkms/modes.rs:1112:4-1241:5	nv_rs_core::nvkms::modes::{nv_rs_core::nvkms::modes::EdidTimings<'_0>}::visit	Breaks to outer loops are not supported yet
+src/nvidia/src/nvkms/modes.rs:923:0-958:1	nv_rs_core::nvkms::modes::offer_displayid_modes	Returns inside of nested loops are not supported yet
+src/nvidia/src/nvkms/state.rs:215:4-264:5	nv_rs_core::nvkms::state::{nv_rs_core::nvkms::state::PermissionTable}::acquire	Early returns inside of loops are not supported yet
+src/nvidia/src/nvkms/state.rs:715:4-735:5	nv_rs_core::nvkms::state::{nv_rs_core::nvkms::state::SwapGroupRegistry}::find_group_id	Early returns inside of loops are not supported yet
+src/nvidia/src/nvkms/state.rs:867:4-878:5	nv_rs_core::nvkms::state::{nv_rs_core::nvkms::state::SwapGroupRegistry}::grant_rm_device	Returns inside of nested loops are not supported yet
+src/nvidia/src/rm.rs:37:0-79:1	nv_rs_core::rm::reserve_client	Returns inside of nested loops are not supported yet
+src/nvidia/src/rmapi/alloc_registry.rs:4162:4-4205:5	nv_rs_core::rmapi::alloc_registry::{nv_rs_core::rmapi::alloc_registry::UvmCpuDmaLedger}::pop_batch	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/channel.rs:1958:4-2440:5	nv_rs_core::rmapi::channel::{nv_rs_core::rmapi::channel::Table<A>[TraitClause0]}::channel_alloc	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/channel.rs:2482:4-2628:5	nv_rs_core::rmapi::channel::{nv_rs_core::rmapi::channel::Table<A>[TraitClause0]}::build_channel	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/channel.rs:3055:4-3141:5	nv_rs_core::rmapi::channel::{nv_rs_core::rmapi::channel::Table<A>[TraitClause0]}::emit_runlist_scan	Returns inside of nested loops are not supported yet
+src/nvidia/src/rmapi/channel.rs:3143:4-3318:5	nv_rs_core::rmapi::channel::{nv_rs_core::rmapi::channel::Table<A>[TraitClause0]}::submit_runlist_with_capacity_internal	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/channel.rs:3371:4-3559:5	nv_rs_core::rmapi::channel::{nv_rs_core::rmapi::channel::Table<A>[TraitClause0]}::schedule	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/client.rs:1258:0-1326:1	nv_rs_core::rmapi::client::p2p_caps_matrix	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/client.rs:980:0-1065:1	nv_rs_core::rmapi::client::p2p_get_caps_v2	Early returns inside of loops are not supported yet
+src/nvidia/src/rmapi/ctrl_ext.rs:271:0-303:1	nv_rs_core::rmapi::ctrl_ext::internal_lookup_devid_0a55	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/gpu.rs:10887:4-12567:5	nv_rs_core::rmapi::gpu::{impl nv_rs_core::rmapi::server::Objects for nv_rs_core::rmapi::gpu::Bound<'_0, A, N>[TraitClause0]}::control	Continue to outer loops are not supported yet
+src/nvidia/src/rmapi/gpu.rs:3521:0-3585:1	nv_rs_core::rmapi::gpu::gpu_name_string	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/gpu.rs:7210:4-7326:5	nv_rs_core::rmapi::gpu::{nv_rs_core::rmapi::gpu::GpuClasses<A, N>[TraitClause0]}::record_dma_map	Early returns inside of loops are not supported yet
+src/nvidia/src/rmapi/gpu.rs:8433:4-8674:5	nv_rs_core::rmapi::gpu::{nv_rs_core::rmapi::gpu::Bound<'_0, A, N>[TraitClause0]}::virtual_memory	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/gpu.rs:9548:4-9701:5	nv_rs_core::rmapi::gpu::{nv_rs_core::rmapi::gpu::Bound<'_0, A, N>[TraitClause0]}::construct_semsurf	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/gpu.rs:9712:4-10281:5	nv_rs_core::rmapi::gpu::{impl nv_rs_core::rmapi::server::Objects for nv_rs_core::rmapi::gpu::Bound<'_0, A, N>[TraitClause0]}::construct	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/memory.rs:1240:0-1528:1	nv_rs_core::rmapi::memory::video_request	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/memory.rs:2984:4-3015:5	nv_rs_core::rmapi::memory::{nv_rs_core::rmapi::memory::Table<A>[TraitClause0]}::video_cache_remove_one	Returns inside of nested loops are not supported yet
+src/nvidia/src/rmapi/memory.rs:3108:4-3141:5	nv_rs_core::rmapi::memory::{nv_rs_core::rmapi::memory::Table<A>[TraitClause0]}::collect_video_extents	Early returns inside of loops are not supported yet
+src/nvidia/src/rmapi/memory.rs:3189:4-3216:5	nv_rs_core::rmapi::memory::{nv_rs_core::rmapi::memory::Table<A>[TraitClause0]}::collect_occupied_with_engine	Early returns inside of loops are not supported yet
+src/nvidia/src/rmapi/memory.rs:321:0-479:1	nv_rs_core::rmapi::memory::resources_for_arch	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/memory.rs:3334:4-3410:5	nv_rs_core::rmapi::memory::{nv_rs_core::rmapi::memory::Table<A>[TraitClause0]}::ensure_virt_cache	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/memory.rs:3568:4-3642:5	nv_rs_core::rmapi::memory::{nv_rs_core::rmapi::memory::Table<A>[TraitClause0]}::virtual_alloc_reserved_matching_with_pending	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/memory.rs:3677:4-3772:5	nv_rs_core::rmapi::memory::{nv_rs_core::rmapi::memory::Table<A>[TraitClause0]}::alloc_dma_va_in_space_with_extra	Returns inside of nested loops are not supported yet
+src/nvidia/src/rmapi/memory.rs:4365:4-4409:5	nv_rs_core::rmapi::memory::{nv_rs_core::rmapi::memory::Table<A>[TraitClause0]}::video_extent	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/node.rs:1271:4-1617:5	nv_rs_core::rmapi::node::{nv_rs_core::rmapi::node::ControlNode<A, C, R>[TraitClause0]}::map_memory	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/node.rs:1691:4-2049:5	nv_rs_core::rmapi::node::{nv_rs_core::rmapi::node::ControlNode<A, C, R>[TraitClause0]}::map_memory_dma	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/node.rs:4852:4-4961:5	nv_rs_core::rmapi::node::{nv_rs_core::rmapi::node::ControlNode<A, C, R>[TraitClause0]}::control	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/node.rs:5384:4-5431:5	nv_rs_core::rmapi::node::{nv_rs_core::rmapi::node::ControlNode<A, C, R>[TraitClause0]}::attach_gpus_to_fd	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/node.rs:5969:4-6254:5	nv_rs_core::rmapi::node::{nv_rs_core::rmapi::node::ControlNode<A, C, R>[TraitClause0]}::handle_os_unix_fd_control	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/node.rs:908:4-1055:5	nv_rs_core::rmapi::node::{nv_rs_core::rmapi::node::ControlNode<A, C, R>[TraitClause0]}::nested_plan	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/nvml_ctrl.rs:577:0-800:1	nv_rs_core::rmapi::nvml_ctrl::read_prom_vbios_p0_clocks	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/server.rs:1299:4-1520:5	nv_rs_core::rmapi::server::{nv_rs_core::rmapi::server::Server<A, C, R>[TraitClause0]}::alloc	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/server.rs:2060:4-2211:5	nv_rs_core::rmapi::server::{nv_rs_core::rmapi::server::Server<A, C, R>[TraitClause0]}::control_with_version	Breaks to outer loops are not supported yet
+src/nvidia/src/rmapi/slab.rs:541:4-563:5	nv_rs_core::rmapi::slab::{nv_rs_core::rmapi::slab::HandleIndex<A>[TraitClause0]}::insert	Early returns inside of loops are not supported yet
+src/nvidia/src/uvm/channel.rs:105:19-121:5	nv_rs_core::uvm::channel::release_channel::{impl core::ops::function::FnMut<(), core::result::Result<(), nv_rs_core::uvm::gpu_ops::Unavailable>> for nv_rs_core::uvm::channel::release_channel::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8, '_9, '_10, '_11, T0, T1, T2>}::call_mut	Breaks to outer loops are not supported yet
+src/nvidia/src/uvm/external_ptes.rs:170:0-296:1	nv_rs_core::uvm::external_ptes::build_ptes	Breaks to outer loops are not supported yet
+src/nvidia/src/uvm/gpu_ops.rs:651:0-918:1	nv_rs_core::uvm::gpu_ops::gpu_info_body	Breaks to outer loops are not supported yet
+src/nvidia/src/uvm/hmm.rs:62:4-125:5	nv_rs_core::uvm::hmm::{nv_rs_core::uvm::hmm::HmmContext}::fault_migrate_to_gpu	Breaks to outer loops are not supported yet
+src/nvidia/src/uvm/interface_dispatch.rs:2022:4-2062:5	nv_rs_core::uvm::interface_dispatch::{nv_rs_core::uvm::interface_dispatch::UvmInterfaceRegistry<S>}::find_contiguous_fb_va	Returns inside of nested loops are not supported yet
+src/nvidia/src/uvm/interface_dispatch.rs:2826:4-2942:5	nv_rs_core::uvm::interface_dispatch::{nv_rs_core::uvm::interface_dispatch::UvmInterfaceRegistry<S>}::find_hardware_va	Continue to outer loops are not supported yet
+src/nvidia/src/uvm/interface_dispatch.rs:339:4-386:5	nv_rs_core::uvm::interface_dispatch::{nv_rs_core::uvm::interface_dispatch::PmaRanges<S>}::next_pma_run	Returns inside of nested loops are not supported yet
+src/nvidia/src/uvm/r620_faults.rs:1149:4-1235:5	nv_rs_core::uvm::r620_faults::{nv_rs_core::uvm::r620_faults::Ring}::fetch	Continue to outer loops are not supported yet
+src/nvidia/src/uvm/r620_faults.rs:1241:4-1262:5	nv_rs_core::uvm::r620_faults::{nv_rs_core::uvm::r620_faults::Ring}::flush	Returns inside of nested loops are not supported yet
+src/nvidia/src/uvm/r620_service.rs:1200:0-1274:1	nv_rs_core::uvm::r620_service::service_batch	Breaks to outer loops are not supported yet
+src/nvidia/src/uvm/replayable_faults.rs:329:0-392:1	nv_rs_core::uvm::replayable_faults::issue_mmu_replay	Returns inside of nested loops are not supported yet
+src/nvidia/src/uvm/va_space.rs:1048:4-1154:5	nv_rs_core::uvm::va_space::{nv_rs_core::uvm::va_space::VaSpace<R, C>}::set_range_group	Breaks to outer loops are not supported yet
+src/nvidia/src/uvm/va_space.rs:1446:4-1491:5	nv_rs_core::uvm::va_space::{nv_rs_core::uvm::va_space::VaSpace<R, C>}::remove_gpu_va_space	Returns inside of nested loops are not supported yet
+src/nvidia/src/uvm/va_space.rs:1519:4-1620:5	nv_rs_core::uvm::va_space::{nv_rs_core::uvm::va_space::VaSpace<R, C>}::map_external_allocation	Returns inside of nested loops are not supported yet
+src/nvidia/src/uvm/va_space.rs:1866:4-1974:5	nv_rs_core::uvm::va_space::{nv_rs_core::uvm::va_space::VaSpace<R, C>}::alloc_semaphore_pool	Returns inside of nested loops are not supported yet
+src/nvidia/src/uvm/va_space.rs:2140:4-2196:5	nv_rs_core::uvm::va_space::{nv_rs_core::uvm::va_space::VaSpace<R, C>}::channel_range	Early returns inside of loops are not supported yet
+src/nvidia/src/uvm/va_space.rs:214:0-251:1	nv_rs_core::uvm::va_space::map_external_host_pages	Breaks to outer loops are not supported yet
+src/nvidia/src/uvm/va_space.rs:2614:4-2695:5	nv_rs_core::uvm::va_space::{nv_rs_core::uvm::va_space::VaSpace<R, C>}::migrate	Breaks to outer loops are not supported yet
+src/nvidia/src/uvm/va_space.rs:2699:4-2748:5	nv_rs_core::uvm::va_space::{nv_rs_core::uvm::va_space::VaSpace<R, C>}::migrate_range_group	Breaks to outer loops are not supported yet
+src/nvidia/src/uvm/va_space.rs:2751:4-2808:5	nv_rs_core::uvm::va_space::{nv_rs_core::uvm::va_space::VaSpace<R, C>}::destroy	Returns inside of nested loops are not supported yet
+src/nvidia/src/vgpu_mediator.rs:1509:4-1726:5	nv_rs_core::vgpu_mediator::{nv_rs_core::vgpu_mediator::VgpuSession}::service_setup_doorbell	Continue to outer loops are not supported yet
+src/nvidia/src/vgpu_mediator.rs:1918:4-2281:5	nv_rs_core::vgpu_mediator::{nv_rs_core::vgpu_mediator::VgpuSession}::service_message_doorbell	Breaks to outer loops are not supported yet

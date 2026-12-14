@@ -17,4 +17,5 @@ input="$out/NvCore.llbc.postcard"
 MALLOC_ARENA_MAX=2 RAYON_NUM_THREADS=1 charon cargo --preset=aeneas --sysroot default --error-on-warnings \
   --no-code-duplication --format postcard --dest-file="$input" -- --lib
 sha256sum "$input"
-OCAMLRUNPARAM=o=34 "$tool" -no-progress-bar -backend lean -prepasses-only "$input"
+OCAMLRUNPARAM=o=34 "$tool" -no-progress-bar -backend lean -prepasses-only "$input" | tee "$out/prepasses.log"
+grep -Fxq 'LLBC preprocessing only: structured=27913->27913 errors=0->0 other=893->893' "$out/prepasses.log"
