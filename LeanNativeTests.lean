@@ -5,6 +5,7 @@ import LeanNative.Tests.EligibleTests
 import LeanNative.Tests.PassComparison
 import LeanNative.Tests.Wave1BTests
 import LeanNative.Tests.WaveNext1LachesisSpecLock
+import LeanNative.Tests.CudaWarpProbeTile32Tests
 import LeanNative.Tests.Wave2BTests
 import LeanNative.Tests.Wave2CoreSimdTests
 import LeanNative.Tests.Wave1CoverageTests
