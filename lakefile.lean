@@ -93,6 +93,14 @@ lean_lib «LeanNativeEntryToReturn» where
   globs := #[.one `LeanNative.EntryToReturn, .submodules `LeanNative.EntryToReturn]
   leanOptions := #[⟨`warningAsError, true⟩, ⟨`autoImplicit, false⟩]
 
+/-- Opt-in GPU-oriented `MetaM` proof-engine ABI & subsystem contracts (`lake build LeanNativeMetaGPU`).
+    Not a default target and imported by no `LeanNative` module, so the Tier-0 `LeanNative` library
+    and the `lean-native` executable link none of it. -/
+lean_lib «LeanNativeMetaGPU» where
+  roots := #[`LeanNative.MetaGPU]
+  globs := #[.one `LeanNative.MetaGPU, .submodules `LeanNative.MetaGPU]
+  leanOptions := #[⟨`warningAsError, true⟩, ⟨`autoImplicit, false⟩]
+
 /-- The recorded dogfood receipt, tracked so that editing it rebuilds `Wave3Dogfood.ReceiptGate`'s
     `#verify_wave3_receipt` checks. -/
 input_file wave3DogfoodReceipts where

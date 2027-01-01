@@ -1,0 +1,15 @@
+import LeanNative.MetaGPU
+
+#check @LeanNative.MetaGPU.levelTag_roundtrip_and_invalid_rejected
+#check @LeanNative.MetaGPU.exprTag_roundtrip_and_invalid_rejected
+#check @LeanNative.MetaGPU.metaTrapOp_roundtrip_and_invalid_rejected
+#check @LeanNative.MetaGPU.packedExpr_bitfield_isolation_witness
+#check @LeanNative.MetaGPU.packedFlatOp_bitfield_isolation_witness
+#check @LeanNative.MetaGPU.mgpuABI_layout_alignment_and_slab_bounds
+
+#print axioms LeanNative.MetaGPU.levelTag_roundtrip_and_invalid_rejected
+#print axioms LeanNative.MetaGPU.exprTag_roundtrip_and_invalid_rejected
+#print axioms LeanNative.MetaGPU.metaTrapOp_roundtrip_and_invalid_rejected
+#print axioms LeanNative.MetaGPU.packedExpr_bitfield_isolation_witness
+#print axioms LeanNative.MetaGPU.packedFlatOp_bitfield_isolation_witness
+#print axioms LeanNative.MetaGPU.mgpuABI_layout_alignment_and_slab_bounds
