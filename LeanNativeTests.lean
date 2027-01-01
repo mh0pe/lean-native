@@ -30,6 +30,7 @@ import LeanNative.Tests.WaveT4ObjShimsSpecLock
 import LeanNative.Tests.WaveNext4ClosuresMultiIsaSpecLock
 import LeanNative.Tests.WaveNext3PerceusSpecLock
 import LeanNative.Tests.WaveNext5SPIRVTilesDSLSpecLock
+import LeanNative.Tests.CudaWarpHashConsTrailTests
 import LeanNative.Tests.Wave4DagOptTests
 import LeanNative.Tests.G10DataflowAutoParSpecLock
 import LeanNative.Tests.ParallelPoolTests
